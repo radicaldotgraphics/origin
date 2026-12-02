@@ -346,12 +346,37 @@ function letterColor(part, total) {
     }
 }
 
-function renderSwatches() {
+/* The palette as a row: anchors are big, editable dots; Poline's steps between
+   them are small ones. Rebuilt only when the count changes, so a color picker
+   that is open stays open while its anchor is dragged. */
+function renderSwatches(force = true) {
+    const pal = colors.palette;
+    const n = state.anchors.length;
+    const per = (pal.length - 1) / (n - 1); // palette entries from one anchor to the next
+    const isAnchor = (i) => Number.isInteger(per) && i % per === 0;
+    if (!force && el.anchors.children.length === pal.length) {
+        pal.forEach((c, i) => { el.anchors.children[i].style.background = c; });
+        return;
+    }
     el.anchors.replaceChildren();
-    state.anchors.forEach((a, k) => {
+    pal.forEach((c, i) => {
+        if (isAnchor(i)) return el.anchors.append(anchorDot(i / per, c));
+        const d = document.createElement('span');
+        d.className = 'dot step';
+        d.style.background = c;
+        el.anchors.append(d);
+    });
+    // Should the palette ever not line up with the anchors, still offer every anchor.
+    if (!Number.isInteger(per)) {
+        el.anchors.replaceChildren(...state.anchors.map((a, k) => anchorDot(k, hex(hslToRgb(a[0] + state.hue, a[1], a[2])))));
+    }
+    el.anchorAdd.disabled = n >= 5;
+    el.anchorDel.disabled = n <= 2;
+}
+
+function anchorDot(k, c) {
         const label = document.createElement('label');
-        label.className = 'swatch';
-        const c = hex(hslToRgb(a[0] + state.hue, a[1], a[2]));
+        label.className = 'dot anchor';
         label.style.background = c;
         const input = document.createElement('input');
         input.type = 'color';
@@ -365,15 +390,12 @@ function renderSwatches() {
         });
         input.addEventListener('change', saveSettings);
         label.append(input);
-        el.anchors.append(label);
-    });
-    el.anchorAdd.disabled = state.anchors.length >= 5;
-    el.anchorDel.disabled = state.anchors.length <= 2;
+        return label;
 }
 
 function colorsChanged(swatches = true) {
     computeColors();
-    if (swatches) renderSwatches();
+    renderSwatches(swatches);
     draw();
 }
 
@@ -636,7 +658,7 @@ function compose() {
 
     updateButtons();
     lineCount = Math.max(1, items.reduce((k, it) => Math.max(k, it.line + 1), 0));
-    if (state.colorBy === 'line') computeColors(); // the steps follow the line count
+    if (state.colorBy === 'line') { computeColors(); renderSwatches(false); } // the steps follow the line count
     draw();
 }
 

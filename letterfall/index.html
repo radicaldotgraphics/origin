@@ -11,7 +11,7 @@
     <title>Letterfall — Radical Graphics</title>
     <link rel="icon" href="/favicon.ico">
     <link rel="stylesheet" href="https://use.typekit.net/tok0jjl.css">
-    <link rel="stylesheet" href="letterfall.css?v=4">
+    <link rel="stylesheet" href="letterfall.css?v=5">
 </head>
 
 <body>
@@ -99,13 +99,12 @@
                 <!-- ── Color ────────────────────────────────────────── -->
                 <details class="group" data-sec="color" open>
                     <summary class="groupHead">Color</summary>
-                    <span class="groupLabel">Anchor colors</span>
+                    <span class="groupLabel">Palette</span>
                     <div class="anchorRow">
-                        <div id="lfAnchors" class="swatches" role="group" aria-label="Anchor colors"></div>
+                        <div id="lfAnchors" class="dots" role="group" aria-label="Palette: anchor colors and the steps between them"></div>
                         <button class="opt mini" id="lfAnchorAdd" type="button" aria-label="Add anchor color" title="Add anchor">+</button>
                         <button class="opt mini" id="lfAnchorDel" type="button" aria-label="Remove anchor color" title="Remove anchor">&minus;</button>
                     </div>
-                    <div class="note">Tap an anchor to edit.</div>
 
                     <span class="groupLabel">Hue shift <output id="lfHueOut"></output></span>
                     <input type="range" class="range" id="lfHue" min="0" max="359" step="1" aria-label="Hue shift">
@@ -166,6 +165,6 @@
 
     <script src="vendor/decomp.min.js"></script>
     <script src="vendor/opentype.min.js"></script>
-    <script type="module" src="letterfall.js?v=6"></script>
+    <script type="module" src="letterfall.js?v=7"></script>
 </body>
 </html>

@@ -481,28 +481,36 @@ select.field {
     align-items: center;
 }
 
-.swatches {
+/* Palette: big anchor dots (click to edit) with small step dots between. */
+.dots {
     flex: 1 1 auto;
+    min-width: 0;
     display: flex;
-    height: 38px;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    overflow: hidden;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0;
+    min-height: 38px;
 }
 
-.swatches.strip { height: 22px; }
-
-.swatch {
-    position: relative;
-    flex: 1 1 0;
+.dot {
+    flex: 0 0 auto;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
     transition: background 0.4s ease-in-out;
 }
 
-.swatch + .swatch { border-left: 1px solid rgba(0, 0, 0, 0.06); }
+.dot.step { flex: 0 1 8px; min-width: 2px; aspect-ratio: 1; }
 
-#lfAnchors .swatch { cursor: pointer; }
+.dot.anchor {
+    position: relative;
+    width: 26px;
+    height: 26px;
+    cursor: pointer;
+}
 
-.swatch input {
+.dot.anchor:hover { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08), 0 0 0 2px var(--paper), 0 0 0 3px var(--ink); }
+
+.dot input {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -513,7 +521,7 @@ select.field {
     cursor: pointer;
 }
 
-.swatch:focus-within { outline: 2px solid var(--ink); outline-offset: -2px; }
+.dot:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
 
 /* ── Checks ───────────────────────────────────────────── */
 
