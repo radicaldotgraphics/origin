@@ -7,7 +7,7 @@
 import { Poline, positionFunctions, randomHSLPair, randomHSLTriple } from './vendor/poline.mjs';
 import { convexPieces, hullPieces, piecesArea } from './glyphs.js?v=3';
 import { FONTS, fontUrl, previewCssUrl } from './fonts.js?v=1';
-import { PRESETS } from './presets.js?v=1';
+import { PRESETS } from './presets.js?v=2';
 import * as RAPIER from './vendor/rapier2d.mjs';
 
 const physicsReady = RAPIER.init();
@@ -42,7 +42,7 @@ const FRICTION = { slick: 0.12, normal: 0.5, grippy: 0.95 };
 // Detail lines, top to bottom: title, author, date.
 const DETAIL_BASE = [64, 24, 24];
 const SIZES = { xs: 0.6, s: 0.8, m: 1, l: 1.25, xl: 1.55 };
-const DETAIL_SIZES = { xs: 0.6, s: 0.8, m: 1, l: 1.3, xl: 1.7 };
+const DETAIL_SIZES = { s: 1, m: 1.3, l: 1.7 };
 
 const defaults = {
     text: PRESETS[0].text,
@@ -56,7 +56,6 @@ const defaults = {
     release: 'cascade',
     bounce: 'some',
     friction: 'normal',
-    auto: true,
     anchors: [[18, 0.85, 0.55], [48, 0.95, 0.62], [205, 0.7, 0.32]],
     steps: 3,
     hue: 0,
@@ -64,7 +63,8 @@ const defaults = {
     bg: 'light',
     lines: [...PRESETS[0].lines],
     detailFont: 'space-grotesk',
-    detailSize: 'm',
+    detailScale: 's',
+    showDetails: true,
     open: { words: true, type: true, fall: true, color: true, details: false },
 };
 
@@ -85,7 +85,7 @@ const el = {
     presets: $('lfPresets'),
     uploadDlg: $('lfUploadDlg'),
     uploadNote: $('lfUploadNote'),
-    auto: $('lfAuto'),
+    showDet: $('lfShowDet'),
     anchors: $('lfAnchors'),
     anchorAdd: $('lfAnchorAdd'),
     anchorDel: $('lfAnchorDel'),
@@ -126,7 +126,8 @@ function mergeSettings(base, saved) {
     }
     if (!Array.isArray(out.anchors) || out.anchors.length < 2) out.anchors = structuredClone(base.anchors);
     if (!SIZES[out.size]) out.size = base.size;
-    if (!DETAIL_SIZES[out.detailSize]) out.detailSize = base.detailSize;
+    if (!DETAIL_SIZES[out.detailScale]) out.detailScale = base.detailScale;
+    if (out.release === 'scatter') out.release = 'cascade';
     if (!Array.isArray(out.lines) || out.lines.length !== 3) out.lines = [...base.lines];
     return out;
 }
@@ -160,10 +161,16 @@ function getFont(id) {
     document.head.append(link);
 }
 
+let fontsOpen = false;
+
 function buildFontPicker() {
     el.fonts.replaceChildren();
     const list = userFont ? [{ id: 'user', name: userFont.name, family: 'lf-user', w: 400 }, ...FONTS] : FONTS;
-    for (const f of list) {
+    // Half the list sits behind "More" until it is opened (or the chosen font is in that half).
+    const half = Math.ceil(list.length / 2);
+    if (list.findIndex((f) => f.id === state.font) >= half) fontsOpen = true;
+    list.forEach((f, i) => {
+        if (!fontsOpen && i >= half) return;
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'opt pill';
@@ -173,6 +180,14 @@ function buildFontPicker() {
         b.style.fontFamily = `'${f.family || f.name}', sans-serif`;
         b.style.fontWeight = f.w;
         el.fonts.append(b);
+    });
+    if (!fontsOpen) {
+        const more = document.createElement('button');
+        more.type = 'button';
+        more.className = 'opt pill moreFonts';
+        more.textContent = 'More';
+        more.addEventListener('click', () => { fontsOpen = true; buildFontPicker(); });
+        el.fonts.append(more);
     }
     // Last in the list: "+" opens the upload dialog.
     const add = document.createElement('button');
@@ -564,7 +579,7 @@ async function rebuild() {
     font = f;
     detailFont = df;
     compose();
-    if (state.auto) autoDropTimer = setTimeout(drop, 650);
+    autoDropTimer = setTimeout(drop, 650);
 }
 
 /** Set the words on the poster as still bodies, ready to drop. */
@@ -685,10 +700,8 @@ function drop() {
     quiet = 0;
     const lines = items.reduce((n, it) => Math.max(n, it.line + 1), 0);
     items.forEach((it, i) => {
-        if (state.release === 'together') it.at = 0;
-        // Line by line from the bottom, over no more than ~2.5 s however long the text.
-        else if (state.release === 'cascade') it.at = (lines - 1 - it.line) * Math.min(0.16, 2.5 / lines) + (i % 7) * 0.012;
-        else it.at = Math.random() * Math.min(2.2, 0.6 + items.length * 0.012);
+        // Cascade: line by line from the bottom, over no more than ~2.5 s however long the text.
+        it.at = state.release === 'cascade' ? (lines - 1 - it.line) * Math.min(0.16, 2.5 / lines) + (i % 7) * 0.012 : 0;
     });
     lastRelease = items.reduce((t, it) => Math.max(t, it.at), 0);
     waiting = items.length;
@@ -874,9 +887,9 @@ function updateButtons() {
 
 /** The detail lines stacked top left: each line's size, top and baseline. */
 function detailLayout() {
-    if (!detailFont) return [];
+    if (!detailFont || !state.showDetails) return [];
     const f = detailFont;
-    const k = DETAIL_SIZES[state.detailSize];
+    const k = DETAIL_SIZES[state.detailScale];
     const out = [];
     let y = margin();
     state.lines.forEach((text, i) => {
@@ -1199,7 +1212,6 @@ wireOptions('optAlign', 'align', rebuild);
 wireOptions('optRelease', 'release', () => {});
 wireOptions('optBounce', 'bounce', physicsChanged);
 wireOptions('optFriction', 'friction', physicsChanged);
-wireCheck(el.auto, 'auto', () => {});
 
 wireRange(el.steps, el.stepsOut, 'steps', (v) => String(v), () => {}, () => colorsChanged(false));
 wireRange(el.hue, el.hueOut, 'hue', (v) => `${v}°`, () => {}, () => colorsChanged());
@@ -1223,23 +1235,35 @@ el.anchorDel.addEventListener('click', () => {
 el.lines.forEach((input, i) => {
     input.value = state.lines[i];
     input.addEventListener('input', () => {
-        const wasEmpty = !state.lines[i].trim();
         state.lines[i] = input.value;
         draw();
-        // A line appearing or going changes the room left for the pile.
-        if (wasEmpty !== !input.value.trim()) { clearTimeout(textTimer); textTimer = setTimeout(rebuild, 500); }
     });
     input.addEventListener('change', saveSettings);
 });
 
-el.detFont.addEventListener('change', () => {
+// Detail changes only redraw the details; the pile is left where it lies.
+el.detFont.addEventListener('change', async () => {
     state.detailFont = el.detFont.value;
     saveSettings();
-    rebuild();
+    try {
+        detailFont = await getFont(state.detailFont === 'same' ? state.font : state.detailFont);
+    } catch { return; }
+    draw();
 });
 
-// Detail size changes the room the pile gets, so the words are set again.
-wireOptions('optDetSize', 'detailSize', rebuild);
+wireOptions('optDetSize', 'detailScale', draw);
+
+function syncShowDet() {
+    el.showDet.setAttribute('aria-pressed', String(state.showDetails));
+    el.showDet.textContent = state.showDetails ? 'Hide details' : 'Show details';
+}
+syncShowDet();
+el.showDet.addEventListener('click', () => {
+    state.showDetails = !state.showDetails;
+    syncShowDet();
+    saveSettings();
+    draw();
+});
 
 /* ── presets ───────────────────────────────────────────────────────── */
 

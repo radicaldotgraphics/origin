@@ -1,4 +1,5 @@
-/* Letterfall — preset texts. All public domain. Each brings its own
+/* Letterfall — preset texts. All public domain (Happy Birthday since the 2016
+   Marya v. Warner/Chappell ruling). Each brings its own
    title / author / date for the three detail lines. */
 
 export const PRESETS = [
@@ -52,22 +53,9 @@ So long as men can breathe or eyes can see,
 So long lives this, and this gives life to thee.`,
     },
     {
-        id: 'hope',
-        name: 'Hope',
-        lines: ['Hope Is the Thing with Feathers', 'Emily Dickinson', '1861'],
-        text: `"Hope" is the thing with feathers -
-That perches in the soul -
-And sings the tune without the words -
-And never stops - at all -
-
-And sweetest - in the Gale - is heard -
-And sore must be the storm -
-That could abash the little Bird
-That kept so many warm -
-
-I've heard it in the chillest land -
-And on the strangest Sea -
-Yet - never - in Extremity,
-It asked a crumb - of Me.`,
+        id: 'birthday',
+        name: 'Birthday',
+        lines: ['Happy Birthday', 'Mildred J. Hill & Patty Hill', '1893'],
+        text: 'Happy birthday to you\nHappy birthday to you\nHappy birthday, dear friend\nHappy birthday to you',
     },
 ];

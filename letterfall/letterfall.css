@@ -549,3 +549,16 @@ select.field {
         overflow-y: visible;
     }
 }
+
+/* "More" opens the rest of the font list. */
+#lfFonts .opt.moreFonts {
+    font-family: field-gothic-wide, sans-serif;
+    font-size: 13px;
+    border: 1px dashed var(--ink);
+    background: transparent;
+}
+#lfFonts .opt.moreFonts:hover { background: var(--ink); color: var(--paper); }
+
+/* Show / hide details. */
+.opt.pill.toggle { margin-bottom: 16px; }
+.opt.pill.toggle[aria-pressed="false"] { background: transparent; border: 1px solid var(--ink); }
