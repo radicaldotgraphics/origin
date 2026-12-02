@@ -52,12 +52,9 @@ const defaults = {
     split: 'letters',
     font: 'anton',
     size: 'm',
-    align: 'left',
-    release: 'cascade',
     bounce: 'some',
     friction: 'normal',
     anchors: [[18, 0.85, 0.55], [48, 0.95, 0.62], [205, 0.7, 0.32]],
-    steps: 3,
     hue: 0,
     colorBy: 'letter',
     bg: 'light',
@@ -89,9 +86,6 @@ const el = {
     anchors: $('lfAnchors'),
     anchorAdd: $('lfAnchorAdd'),
     anchorDel: $('lfAnchorDel'),
-    palette: $('lfPalette'),
-    steps: $('lfSteps'),
-    stepsOut: $('lfStepsOut'),
     hue: $('lfHue'),
     hueOut: $('lfHueOut'),
     lines: [$('lfLine1'), $('lfLine2'), $('lfLine3')],
@@ -127,7 +121,6 @@ function mergeSettings(base, saved) {
     if (!Array.isArray(out.anchors) || out.anchors.length < 2) out.anchors = structuredClone(base.anchors);
     if (!SIZES[out.size]) out.size = base.size;
     if (!DETAIL_SIZES[out.detailScale]) out.detailScale = base.detailScale;
-    if (out.release === 'scatter') out.release = 'cascade';
     if (!Array.isArray(out.lines) || out.lines.length !== 3) out.lines = [...base.lines];
     return out;
 }
@@ -299,12 +292,22 @@ function contrast(a, b) {
 }
 
 /** Everything the poster needs from the palette, worked out once per change. */
+let lineCount = 1;
 let colors = { palette: [], bg: '#fff', letters: ['#000'], solid: '#000', detail: '#000' };
+
+/** Steps between anchors: a few for cycling, more when a sweep or many lines want a smooth run. */
+function steps() {
+    const n = state.anchors.length;
+    if (state.colorBy === 'sweep') return 12;
+    // Enough for every line to get its own color, top to bottom.
+    if (state.colorBy === 'line') return Math.min(12, Math.max(3, Math.ceil((lineCount - n) / (n - 1)) + 1));
+    return 3;
+}
 
 function computeColors() {
     const p = new Poline({
         anchorColors: state.anchors.map((a) => [...a]),
-        numPoints: state.steps,
+        numPoints: steps(),
         positionFunction: positionFunctions.linearPosition,
     });
     if (state.hue) p.shiftHue(state.hue);
@@ -336,7 +339,7 @@ function letterColor(part, total) {
     const L = colors.letters;
     switch (state.colorBy) {
         case 'word': return L[part.word % L.length];
-        case 'line': return L[part.line % L.length];
+        case 'line': return L[Math.min(L.length - 1, Math.floor((part.line / lineCount) * L.length))];
         case 'sweep': return L[Math.min(L.length - 1, Math.floor((part.letter / Math.max(1, total)) * L.length))];
         case 'solid': return colors.solid;
         default: return L[part.letter % L.length];
@@ -368,19 +371,9 @@ function renderSwatches() {
     el.anchorDel.disabled = state.anchors.length <= 2;
 }
 
-function renderPalette() {
-    el.palette.replaceChildren(...colors.palette.map((c) => {
-        const s = document.createElement('span');
-        s.className = 'swatch';
-        s.style.background = c;
-        return s;
-    }));
-}
-
 function colorsChanged(swatches = true) {
     computeColors();
     if (swatches) renderSwatches();
-    renderPalette();
     draw();
 }
 
@@ -617,8 +610,6 @@ function compose() {
     lines.forEach((line, li) => {
         const y = top + asc + li * lh;
         let x = m;
-        if (state.align === 'center') x = m + (maxW - line.width) / 2;
-        if (state.align === 'right') x = m + maxW - line.width;
         for (const w of line.words) {
             const glyphs = [];
             font.forEachGlyph(w.text, x, y, fontSize, { kerning: true }, (g, gx, gy) => {
@@ -644,6 +635,8 @@ function compose() {
     el.textNote.textContent = notes.join(' ');
 
     updateButtons();
+    lineCount = Math.max(1, items.reduce((k, it) => Math.max(k, it.line + 1), 0));
+    if (state.colorBy === 'line') computeColors(); // the steps follow the line count
     draw();
 }
 
@@ -698,12 +691,9 @@ function drop() {
     phase = 'falling';
     simTime = 0;
     quiet = 0;
-    const lines = items.reduce((n, it) => Math.max(n, it.line + 1), 0);
-    items.forEach((it, i) => {
-        // Cascade: line by line from the bottom, over no more than ~2.5 s however long the text.
-        it.at = state.release === 'cascade' ? (lines - 1 - it.line) * Math.min(0.16, 2.5 / lines) + (i % 7) * 0.012 : 0;
-    });
-    lastRelease = items.reduce((t, it) => Math.max(t, it.at), 0);
+    // Everything lets go at once (streamed past LIVE_CAP for long texts).
+    for (const it of items) it.at = 0;
+    lastRelease = 0;
     waiting = items.length;
     moving = 0;
     updateButtons();
@@ -1207,14 +1197,11 @@ el.text.addEventListener('input', () => {
 wireCheck(el.upper, 'upper', rebuild);
 wireOptions('optSplit', 'split', rebuild);
 wireOptions('optSize', 'size', rebuild);
-wireOptions('optAlign', 'align', rebuild);
-wireOptions('optRelease', 'release', () => {});
 wireOptions('optBounce', 'bounce', physicsChanged);
 wireOptions('optFriction', 'friction', physicsChanged);
 
-wireRange(el.steps, el.stepsOut, 'steps', (v) => String(v), () => {}, () => colorsChanged(false));
 wireRange(el.hue, el.hueOut, 'hue', (v) => `${v}°`, () => {}, () => colorsChanged());
-wireOptions('optColorBy', 'colorBy', draw);
+wireOptions('optColorBy', 'colorBy', () => colorsChanged(false));
 wireOptions('optBg', 'bg', () => colorsChanged(false));
 
 el.anchorAdd.addEventListener('click', () => {
@@ -1342,7 +1329,6 @@ buildFontPicker();
 buildPresets();
 computeColors();
 renderSwatches();
-renderPalette();
 fit();
 rebuild();
 

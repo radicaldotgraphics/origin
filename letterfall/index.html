@@ -52,11 +52,11 @@
                     <div class="note" id="lfTextNote"></div>
                     <label class="check">
                         <input type="checkbox" id="lfUpper">
-                        <span>All caps</span>
+                        <span>ALL CAPS</span>
                     </label>
 
-                    <span class="groupLabel">Falls as</span>
-                    <div class="optRow" id="optSplit" role="radiogroup" aria-label="Falls as">
+                    <span class="groupLabel">Objects</span>
+                    <div class="optRow" id="optSplit" role="radiogroup" aria-label="Objects">
                         <button class="opt pill" data-val="letters" role="radio">Letters</button>
                         <button class="opt pill" data-val="words" role="radio">Words</button>
                     </div>
@@ -76,29 +76,11 @@
                         <button class="opt pill size" data-val="xl" role="radio">XL</button>
                     </div>
 
-                    <span class="groupLabel">Align</span>
-                    <div class="optRow" id="optAlign" role="radiogroup" aria-label="Align">
-                        <button class="opt" data-val="left" role="radio" aria-label="Left" title="Left">
-                            <svg viewBox="0 0 24 24"><path d="M4 6h16M4 10h10M4 14h16M4 18h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-                        </button>
-                        <button class="opt" data-val="center" role="radio" aria-label="Center" title="Center">
-                            <svg viewBox="0 0 24 24"><path d="M4 6h16M7 10h10M4 14h16M7 18h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-                        </button>
-                        <button class="opt" data-val="right" role="radio" aria-label="Right" title="Right">
-                            <svg viewBox="0 0 24 24"><path d="M4 6h16M10 10h10M4 14h16M10 18h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-                        </button>
-                    </div>
                 </details>
 
                 <!-- ── Fall ─────────────────────────────────────────── -->
                 <details class="group" data-sec="fall" open>
                     <summary class="groupHead">Physics</summary>
-                    <span class="groupLabel">Release</span>
-                    <div class="optRow" id="optRelease" role="radiogroup" aria-label="Release">
-                        <button class="opt pill" data-val="together" role="radio">Together</button>
-                        <button class="opt pill" data-val="cascade" role="radio">Cascade</button>
-                    </div>
-
                     <span class="groupLabel">Bounce</span>
                     <div class="optRow" id="optBounce" role="radiogroup" aria-label="Bounce">
                         <button class="opt" data-val="none" role="radio" aria-label="No bounce" title="No bounce"><svg viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="18" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
@@ -123,13 +105,7 @@
                         <button class="opt mini" id="lfAnchorAdd" type="button" aria-label="Add anchor color" title="Add anchor">+</button>
                         <button class="opt mini" id="lfAnchorDel" type="button" aria-label="Remove anchor color" title="Remove anchor">&minus;</button>
                     </div>
-                    <div class="note">Tap an anchor to edit. Poline draws the palette between them.</div>
-
-                    <span class="groupLabel">Palette</span>
-                    <div id="lfPalette" class="swatches strip" aria-hidden="true"></div>
-
-                    <span class="groupLabel">Steps <output id="lfStepsOut"></output></span>
-                    <input type="range" class="range" id="lfSteps" min="1" max="8" step="1" aria-label="Steps between anchors">
+                    <div class="note">Tap an anchor to edit.</div>
 
                     <span class="groupLabel">Hue shift <output id="lfHueOut"></output></span>
                     <input type="range" class="range" id="lfHue" min="0" max="359" step="1" aria-label="Hue shift">
@@ -160,7 +136,6 @@
                     <input type="text" class="field" id="lfLine2" spellcheck="false" autocomplete="off">
                     <label class="groupLabel" for="lfLine3">Line 3</label>
                     <input type="text" class="field" id="lfLine3" spellcheck="false" autocomplete="off">
-                    <div class="note">Set top left once the letters fall. Room is kept for them when the words are set.</div>
 
                     <label class="groupLabel" for="lfDetFont">Detail font</label>
                     <select class="field" id="lfDetFont"></select>
@@ -191,6 +166,6 @@
 
     <script src="vendor/decomp.min.js"></script>
     <script src="vendor/opentype.min.js"></script>
-    <script type="module" src="letterfall.js?v=5"></script>
+    <script type="module" src="letterfall.js?v=6"></script>
 </body>
 </html>
