@@ -1,0 +1,484 @@
+/* Letterfall — radical.graphics/letterfall
+   Page chrome follows /clock (clock.css): header mark and title, grey stage
+   pane on the left, scrolling control column on the right. */
+
+:root {
+    --ink: #000;
+    --paper: #fff;
+    --stage: #eaeaea;
+    --line: #d8d8d8;
+    --muted: #767676;
+    --ease: all 0.3s ease-in-out;
+    --shell: 1244px;
+}
+
+* { box-sizing: border-box; }
+
+[hidden] { display: none !important; }
+
+body {
+    font-family: field-gothic-wide, sans-serif;
+    font-weight: 400;
+    color: var(--ink);
+    background: var(--paper);
+    font-size: 0.9em;
+    margin: 0;
+    padding: 0;
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* ── Header ─────────────────────────────────────────────── */
+
+#lfMark {
+    display: block;
+    line-height: 0;
+    text-decoration: none;
+    color: inherit;
+    transition: var(--ease);
+}
+
+#lfMark:hover { opacity: 0.55; }
+
+#lfLogo {
+    height: 56px;
+    width: auto;
+    fill: var(--ink);
+    display: block;
+}
+
+#lfTitle {
+    font-family: field-gothic-compact, sans-serif;
+    font-weight: 700;
+    font-size: clamp(26px, 2.8vw, 38px);
+    line-height: 1.05;
+    margin: 0;
+    letter-spacing: 0.01em;
+    text-align: center;
+}
+
+/* ── Layout ─────────────────────────────────────────────── */
+
+#lfApp {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    width: 100%;
+    max-width: var(--shell);
+    margin: 0 auto;
+}
+
+#lfHead {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    padding: 26px 32px 24px;
+    flex: 0 0 auto;
+}
+
+#lfBody {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(320px, 30%, 420px);
+    align-items: stretch;
+    min-height: 0;
+}
+
+@media (min-width: 1245px) {
+    #lfApp {
+        border-left: 1px solid var(--line);
+        border-right: 1px solid var(--line);
+    }
+}
+
+#lfStagePane {
+    background: var(--stage);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 14px;
+    padding: 32px;
+    min-height: 0;
+}
+
+/* The poster sits centred in whatever room the pane has; JS sizes the canvas. */
+#lfStage {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#lfCanvas {
+    display: block;
+    border-radius: 2px;
+    box-shadow: 0 2px 16px rgba(0, 0, 0, 0.1);
+    touch-action: none;
+    cursor: default;
+}
+
+#lfCanvas.grab { cursor: grab; }
+#lfCanvas.grabbing { cursor: grabbing; }
+
+#lfLoading {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    translate: -50% -50%;
+    padding: 8px 14px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.9);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+}
+
+.actions {
+    display: flex;
+    gap: 8px;
+    width: min(420px, 100%);
+    align-self: center;
+    flex: 0 0 auto;
+}
+
+.dlBtn {
+    flex: 1 1 0;
+    font-family: field-gothic-wide, sans-serif;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    line-height: 1;
+    padding: 11px 8px;
+    border-radius: 99px;
+    border: 1px solid var(--ink);
+    background: var(--paper);
+    color: var(--ink);
+    cursor: pointer;
+    transition: var(--ease);
+}
+
+.dlBtn:hover,
+.dlBtn.primary {
+    background: var(--ink);
+    color: var(--paper);
+}
+
+.dlBtn.primary:hover { opacity: 0.8; }
+.dlBtn:disabled { opacity: 0.35; pointer-events: none; }
+
+#lfHint {
+    align-self: center;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+    opacity: 0.75;
+    font-size: 10px;
+    letter-spacing: 0.05em;
+    text-align: center;
+}
+
+#lfHint::before {
+    content: "i";
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 12px;
+    height: 12px;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    font-size: 8px;
+    flex: 0 0 auto;
+}
+
+/* Touch screens have no keys to hint at. */
+@media (hover: none) { #lfHint { display: none; } }
+
+#lfControls {
+    padding: 22px 36px 48px;
+    overflow-y: auto;
+    border-left: 1px solid var(--line);
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+#lfControls::-webkit-scrollbar { width: 0; background: transparent; }
+#lfControls:hover,
+#lfControls:focus-within { scrollbar-width: thin; }
+#lfControls:hover::-webkit-scrollbar,
+#lfControls:focus-within::-webkit-scrollbar { width: 6px; }
+#lfControls::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.22); border-radius: 99px; }
+
+#lfControls .group:first-of-type { padding-top: 0; }
+
+/* ── Groups ─────────────────────────────────────────────── */
+
+.group {
+    padding: 22px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+#lfControls .group:last-of-type { border-bottom: none; }
+
+.groupLabel {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 10px;
+}
+
+.groupLabel output { color: var(--ink); letter-spacing: 0.06em; }
+
+.group > * + .groupLabel { margin-top: 20px; }
+
+.note {
+    font-size: 11px;
+    line-height: 1.5;
+    color: var(--muted);
+    margin-top: 10px;
+    letter-spacing: 0.02em;
+}
+
+.note:empty { display: none; }
+
+/* ── Text fields ────────────────────────────────────────── */
+
+#lfText,
+.field {
+    display: block;
+    width: 100%;
+    font-family: field-gothic-wide, sans-serif;
+    font-size: 13px;
+    letter-spacing: 0.02em;
+    line-height: 1.45;
+    color: var(--ink);
+    background: #f2f2f2;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 10px 12px;
+    outline: none;
+    transition: var(--ease);
+}
+
+#lfText { resize: vertical; min-height: 120px; }
+
+#lfText:focus,
+.field:focus {
+    background: var(--paper);
+    border-color: var(--ink);
+}
+
+select.field {
+    appearance: none;
+    cursor: pointer;
+    padding-right: 34px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10l5 5 5-5' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    background-size: 16px;
+}
+
+/* ── Option buttons ─────────────────────────────────────── */
+
+.optRow {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.opt {
+    width: 46px;
+    height: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    background: #f2f2f2;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    color: var(--ink);
+    cursor: pointer;
+    transition: var(--ease);
+}
+
+.opt svg { width: 24px; height: 24px; display: block; }
+.opt:hover { background: #e4e4e4; }
+
+.opt[aria-checked="true"] {
+    background: var(--paper);
+    border-color: var(--ink);
+    box-shadow: 0 0 0 1px var(--ink);
+}
+
+.opt.pill {
+    width: auto;
+    min-width: 60px;
+    height: 40px;
+    padding: 0 15px;
+    border-radius: 99px;
+    font-family: inherit;
+    font-size: 12px;
+    letter-spacing: 0.06em;
+}
+
+.opt.mini {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 auto;
+    font-family: inherit;
+    font-size: 18px;
+}
+
+.opt:disabled { opacity: 0.35; pointer-events: none; }
+
+/* Font picker: each name set in its own face. */
+#lfFonts { gap: 8px; }
+
+#lfFonts .opt.pill {
+    font-size: 15px;
+    letter-spacing: 0;
+    height: 36px;
+    padding: 0 12px;
+    min-width: 0;
+}
+
+.fileBtn {
+    display: inline-flex;
+    align-items: center;
+    margin-top: 12px;
+    padding: 10px 16px;
+    border: 1px dashed var(--ink);
+    border-radius: 99px;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    transition: var(--ease);
+}
+
+.fileBtn:hover { background: var(--ink); color: var(--paper); }
+.fileBtn input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.fileBtn:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* ── Range ──────────────────────────────────────────────── */
+
+.range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 22px;
+    background: transparent;
+    margin: 0;
+    cursor: pointer;
+}
+
+.range::-webkit-slider-runnable-track { height: 2px; background: var(--line); border-radius: 2px; }
+.range::-moz-range-track { height: 2px; background: var(--line); border-radius: 2px; }
+
+.range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px;
+    height: 18px;
+    margin-top: -8px;
+    border-radius: 50%;
+    background: var(--paper);
+    border: 1px solid var(--ink);
+    box-shadow: 0 0 0 1px var(--ink);
+}
+
+.range::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--paper);
+    border: 1px solid var(--ink);
+    box-shadow: 0 0 0 1px var(--ink);
+}
+
+.range:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* ── Swatches ───────────────────────────────────────────── */
+
+.anchorRow {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.swatches {
+    flex: 1 1 auto;
+    display: flex;
+    height: 38px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.swatches.strip { height: 22px; }
+
+.swatch {
+    position: relative;
+    flex: 1 1 0;
+    transition: background 0.4s ease-in-out;
+}
+
+.swatch + .swatch { border-left: 1px solid rgba(0, 0, 0, 0.06); }
+
+#lfAnchors .swatch { cursor: pointer; }
+
+.swatch input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+}
+
+.swatch:focus-within { outline: 2px solid var(--ink); outline-offset: -2px; }
+
+/* ── Checks ───────────────────────────────────────────── */
+
+.check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    letter-spacing: 0.03em;
+    margin-top: 12px;
+    cursor: pointer;
+}
+
+.check input { margin: 0; cursor: pointer; accent-color: var(--ink); }
+
+/* ── Responsive ─────────────────────────────────────────── */
+
+@media (max-width: 900px) {
+    body { height: auto; min-height: 100vh; overflow: visible; }
+
+    #lfBody { grid-template-columns: 1fr; }
+
+    #lfHead { gap: 16px; padding: 24px 24px 22px; }
+
+    #lfStagePane { padding: 24px 16px 28px; }
+
+    #lfStage { flex: 0 0 auto; height: min(72vh, 620px); }
+
+    #lfControls {
+        border-left: none;
+        border-top: 1px solid var(--line);
+        padding: 28px 24px 48px;
+        overflow-y: visible;
+    }
+}
