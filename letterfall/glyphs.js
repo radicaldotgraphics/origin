@@ -135,8 +135,8 @@ export function hull(points) {
     return lower.slice(0, -1).concat(upper.slice(0, -1));
 }
 
-/** Split a convex polygon into fans of at most `max` vertices. */
-function capVertices(poly, max = 8) {
+/** Split a convex polygon into fans of at most `max` vertices (Rapier hulls take any number; this only guards extremes). */
+function capVertices(poly, max = 32) {
     if (poly.length <= max) return [poly];
     const out = [];
     let start = 1;
@@ -193,3 +193,13 @@ export function convexPieces(commands, size, coarse = 1) {
     }
     return pieces;
 }
+
+/** One convex hull per glyph: the cheap shape for very long texts. */
+export function hullPieces(commands, size) {
+    const pts = flatten(commands, size, 2).flat();
+    const h = hull(pts);
+    return h.length >= 3 && Math.abs(area(h)) > 1e-3 ? capVertices(h) : [];
+}
+
+/** Collision area of a set of pieces. */
+export const piecesArea = (pieces) => pieces.reduce((a, p) => a + Math.abs(area(p)), 0);

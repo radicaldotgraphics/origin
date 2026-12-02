@@ -2,22 +2,33 @@
    Words are set in the chosen font exactly as they'd wrap on the poster;
    every letter (or word) then becomes its own rigid body built from the
    glyph's real outline, falls under gravity and settles into a pile.
-   Physics: planck.js (Box2D). Outlines: opentype.js. Color: Poline. */
+   Physics: Rapier (WebAssembly). Outlines: opentype.js. Color: Poline. */
 
 import { Poline, positionFunctions, randomHSLPair, randomHSLTriple } from './vendor/poline.mjs';
-import { convexPieces } from './glyphs.js?v=1';
+import { convexPieces, hullPieces, piecesArea } from './glyphs.js?v=3';
 import { FONTS, fontUrl, previewCssUrl } from './fonts.js?v=1';
+import * as RAPIER from './vendor/rapier2d.mjs';
 
-const { World, Vec2, Polygon, Box, Edge, MouseJoint } = globalThis.planck;
+const physicsReady = RAPIER.init();
 const opentype = globalThis.opentype;
 
 /* ── constants ─────────────────────────────────────────────────────── */
 
 const STORE_KEY = 'lf-settings';
 const W = 1000;                 // poster width in poster units; height follows the format
-const PPM = 100;                // poster units per physics metre
 const STEP = 1 / 60;
-const GRAVITY = 22;
+const GRAVITY = 2200;           // poster units / s²
+// Share of the area inside the margins the settled pile should cover.
+const FILL = 0.9;
+// Collision area of the letters ÷ area of the pile they settle into, measured
+// from drops: loose letters pack tighter than whole words.
+const PACK = { letters: 0.5, words: 0.4 };
+// Beyond this many letters each one collides as a single convex hull.
+const HULL_ONLY = 1500;
+// Most letters moving at once. Long texts are let go as earlier ones come to
+// rest and freeze, so a pile of thousands builds up like sand instead of
+// stalling the page.
+const LIVE_CAP = 1200;
 const FORMATS = { '2:3': 1.5, A: Math.SQRT2, '4:5': 1.25, '1:1': 1, '9:16': 16 / 9 };
 const BOUNCE = { none: 0, some: 0.22, lots: 0.5 };
 const FRICTION = { slick: 0.12, normal: 0.5, grippy: 0.95 };
@@ -376,7 +387,7 @@ function wrap(font, size, maxW) {
     for (const para of words()) {
         if (!para.length) { lines.push({ words: [], width: 0 }); continue; }
         let line = { words: [], width: 0 };
-        for (const w of para) {
+        for (const w of breakLong(font, para, size, maxW)) {
             const ww = font.getAdvanceWidth(w, size, { kerning: true });
             const next = line.words.length ? line.width + space + ww : ww;
             if (line.words.length && next > maxW) {
@@ -393,35 +404,86 @@ function wrap(font, size, maxW) {
     return lines;
 }
 
-/** The size at which the set text fills a share of the poster that its pile will fit. */
-function autoSize(font) {
-    const m = margin();
-    const maxW = W - m * 2;
-    const H = posterH();
-    // A pile packs to about half the height of the set text, so the words start
-    // out filling most of the poster and settle into its lower half.
-    const target = (H - m * 2) * 0.9;
-    let lo = 8;
-    let hi = 600;
-    for (let i = 0; i < 24; i++) {
-        const mid = (lo + hi) / 2;
-        const lines = wrap(font, mid, maxW);
-        const tooWide = lines.some((l) => l.width > maxW * 1.001);
-        if (lines.length * lineHeight(font, mid) > target || tooWide) hi = mid; else lo = mid;
+/**
+ * Falling as letters, a word wider than the poster is split across lines —
+ * the letters part ways anyway. Falling as words, it has to stay whole.
+ */
+function breakLong(font, para, size, maxW) {
+    if (state.split === 'words') return para;
+    const out = [];
+    for (const w of para) {
+        if (font.getAdvanceWidth(w, size, { kerning: true }) <= maxW) { out.push(w); continue; }
+        let chunk = '';
+        for (const ch of w) {
+            if (chunk && font.getAdvanceWidth(chunk + ch, size, { kerning: true }) > maxW) { out.push(chunk); chunk = ''; }
+            chunk += ch;
+        }
+        if (chunk) out.push(chunk);
     }
-    return lo;
+    return out;
+}
+
+/** Inside the walls: where the pile can lie. */
+function pileArea() {
+    const m = margin();
+    const inset = state.bleed ? 0 : m;
+    return { w: W - inset * 2, h: posterH() - inset - m };
+}
+
+const areaCache = new WeakMap(); // font → Map(glyph index → collision area at size 100)
+
+function glyphArea100(f, g) {
+    let map = areaCache.get(f);
+    if (!map) { map = new Map(); areaCache.set(f, map); }
+    let a = map.get(g.index);
+    if (a === undefined) {
+        a = piecesArea(convexPieces(g.getPath(0, 0, 100).commands, 100));
+        map.set(g.index, a);
+    }
+    return a;
+}
+
+/**
+ * The size at which the settled pile covers FILL of the poster: add up the
+ * letters' collision area at size 100, then scale it (area goes with size²)
+ * to the pile area that much text packs into. 9 letters come out huge,
+ * 9000 tiny.
+ */
+function autoSize(f) {
+    const { w, h } = pileArea();
+    const maxW = W - margin() * 2;
+    let ink = 0;
+    let widest = 0;     // widest unbreakable unit at size 100
+    for (const para of words()) {
+        for (const word of para) {
+            for (const ch of word) {
+                const g = f.charToGlyph(ch);
+                if (g.index !== 0) ink += glyphArea100(f, g);
+            }
+            widest = Math.max(widest, state.split === 'words'
+                ? f.getAdvanceWidth(word, 100, { kerning: true })
+                : Math.max(...[...word].map((ch) => f.getAdvanceWidth(ch, 100))));
+        }
+    }
+    if (!ink) return 100;
+    let size = 100 * Math.sqrt((PACK[state.split] * FILL * w * h) / ink);
+    // Every unit still has to fit across, and a lone letter shouldn't be taller than half the poster.
+    if (widest) size = Math.min(size, (100 * maxW) / widest);
+    return clamp(size, 4, h * 0.5 / (f.ascender / f.unitsPerEm));
 }
 
 /* ── scene ─────────────────────────────────────────────────────────── */
 
 let world = null;
-let ground = null;
 let detailBodies = [];
-let items = [];        // { body, parts: [{ path, d, dx, dy, letter, word, line }], at, line }
+let items = [];        // { body, parts: [{ path, d, dx, dy, letter, word, line }], pts, at, line, live }
+let byHandle = new Map(); // rigid-body handle → item
 let totalLetters = 0;
 let font = null;
 let detailFont = null;
 let fontSize = 100;
+let ppm = 100;          // poster units per physics metre, set per layout
+let hullOnly = false;
 let phase = 'composed'; // composed → falling → settled
 let simTime = 0;
 let quiet = 0;
@@ -429,31 +491,40 @@ let lastRelease = 0;
 let shapeCache = new Map();
 let buildToken = 0;
 
-function fixtureDef() {
-    return { density: 1, friction: FRICTION[state.friction], restitution: BOUNCE[state.bounce] };
-}
-
 function makeWorld() {
-    world = new World({ gravity: Vec2(0, GRAVITY) });
-    ground = world.createBody();
-    const H = posterH() / PPM;
-    const inset = state.bleed ? 0 : margin() / PPM;
-    const w = W / PPM;
-    const def = { friction: FRICTION[state.friction], restitution: BOUNCE[state.bounce] * 0.5 };
-    ground.createFixture(new Edge(Vec2(-1, H - inset), Vec2(w + 1, H - inset)), def);
-    ground.createFixture(new Edge(Vec2(inset, H - inset), Vec2(inset, -3 * H)), def);
-    ground.createFixture(new Edge(Vec2(w - inset, H - inset), Vec2(w - inset, -3 * H)), def);
+    // Keep letters near a metre in the physics world whatever their size on
+    // the poster: Box2D is tuned for objects 0.1–10 m.
+    ppm = clamp(fontSize * 0.9, 12, 160);
+    if (world) world.free();
+    world = new RAPIER.World({ x: 0, y: GRAVITY / ppm });
+    world.timestep = STEP;
+    // Fewer solver passes for huge piles: a touch softer, a lot quicker.
+    if (hullOnly) world.numSolverIterations = 2;
+    const H = posterH() / ppm;
+    const inset = state.bleed ? 0 : margin() / ppm;
+    const w = W / ppm;
+    // Thick walls and floor: fast, small letters can't tunnel through them.
+    const T = 600 / ppm;
+    const tall = 12 * H;
+    const ground = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+    const wall = (hx, hy, x, y) => world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy).setTranslation(x, y)
+        .setFriction(FRICTION[state.friction]).setRestitution(BOUNCE[state.bounce] * 0.5), ground);
+    wall(w / 2 + T, T / 2, w / 2, H - inset + T / 2);
+    wall(T / 2, tall / 2, inset - T / 2, H - inset - tall / 2);
+    wall(T / 2, tall / 2, w - inset + T / 2, H - inset - tall / 2);
     detailBodies = [];
+    byHandle = new Map();
 }
 
 /** Outline and collision pieces for one glyph at the current size, cached. */
 function glyphShape(glyph, coarse) {
-    const key = `${glyph.index}|${fontSize.toFixed(2)}|${coarse.toFixed(2)}`;
+    const key = `${glyph.index}|${fontSize.toFixed(2)}|${hullOnly ? 'hull' : coarse.toFixed(2)}`;
     let s = shapeCache.get(key);
     if (!s) {
         const path = glyph.getPath(0, 0, fontSize);
         const d = path.toPathData(2);
-        s = { d, path: new Path2D(d), pieces: d ? convexPieces(path.commands, fontSize, coarse) : [] };
+        const pieces = !d ? [] : hullOnly ? hullPieces(path.commands, fontSize) : convexPieces(path.commands, fontSize, coarse);
+        s = { d, path: new Path2D(d), pieces };
         shapeCache.set(key, s);
     }
     return s;
@@ -475,6 +546,7 @@ async function rebuild() {
     }
     clearTimeout(slow);
     el.loading.hidden = true;
+    await physicsReady;
     if (token !== buildToken) return;
     if (font !== f) shapeCache = new Map();
     font = f;
@@ -486,18 +558,26 @@ async function rebuild() {
 /** Set the words on the poster as still bodies, ready to drop. */
 function compose() {
     stopLoop();
+    const m = margin();
+    const maxW = W - m * 2;
+    fontSize = autoSize(font) * (state.size / 100);
+    hullOnly = words().flat().join('').length > HULL_ONLY;
     makeWorld();
     phase = 'composed';
     simTime = 0;
     quiet = 0;
     items = [];
 
-    const m = margin();
-    const maxW = W - m * 2;
-    fontSize = autoSize(font) * (state.size / 100);
     const lines = wrap(font, fontSize, maxW);
     const lh = lineHeight(font, fontSize);
     const asc = (font.ascender / font.unitsPerEm) * fontSize;
+    const desc = (-font.descender / font.unitsPerEm) * fontSize;
+    // Set text is looser than a pile, so a poster-filling amount of it may not
+    // fit before the drop: then it sits on the floor and runs up off the top,
+    // and the opening lines fall in from above.
+    const floor = posterH() - (state.bleed ? 0 : m);
+    const blockH = (lines.length - 1) * lh + asc + desc;
+    const top = m + blockH > floor ? floor - blockH : m;
 
     // Long texts get coarser collision shapes so the pile stays smooth.
     const count = lines.reduce((n, l) => n + l.words.reduce((k, w) => k + w.text.length, 0), 0);
@@ -508,7 +588,7 @@ function compose() {
     let letter = 0;
     let wordIdx = 0;
     lines.forEach((line, li) => {
-        const y = m + asc + li * lh;
+        const y = top + asc + li * lh;
         let x = m;
         if (state.align === 'center') x = m + (maxW - line.width) / 2;
         if (state.align === 'right') x = m + maxW - line.width;
@@ -533,7 +613,7 @@ function compose() {
 
     const notes = [];
     if (missing.size) notes.push(`This font has no ${[...missing].slice(0, 8).join(' ')} — left out.`);
-    if (count > 600) notes.push('That\'s a lot of letters; the fall may run slowly.');
+    if (count > 2500) notes.push('That\'s a lot of letters; the fall may run slowly.');
     el.textNote.textContent = notes.join(' ');
 
     updateButtons();
@@ -543,25 +623,41 @@ function compose() {
 function makeItem(parts, line) {
     const ox = parts[0].gx;
     const oy = parts[0].gy;
-    const body = world.createBody({
-        type: 'static',
-        position: Vec2(ox / PPM, oy / PPM),
-        linearDamping: 0.05,
-        angularDamping: 0.35,
-    });
-    const def = fixtureDef();
+    const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed()
+        .setTranslation(ox / ppm, oy / ppm)
+        .setLinearDamping(0.05)
+        .setAngularDamping(0.35));
     const out = [];
+    const pts = []; // every collision vertex, in poster units relative to the origin
+    const shapes = []; // the same, per convex piece
     for (const p of parts) {
         const dx = p.gx - ox;
         const dy = p.gy - oy;
         for (const piece of p.shape.pieces) {
-            try {
-                body.createFixture(new Polygon(piece.map(([px, py]) => Vec2((px + dx) / PPM, (py + dy) / PPM))), def);
-            } catch { /* degenerate sliver */ }
+            const flat = new Float32Array(piece.length * 2);
+            shapes.push(piece.map(([px, py]) => [px + dx, py + dy]));
+            piece.forEach(([px, py], i) => {
+                flat[i * 2] = (px + dx) / ppm;
+                flat[i * 2 + 1] = (py + dy) / ppm;
+                pts.push([px + dx, py + dy]);
+            });
+            const desc = RAPIER.ColliderDesc.convexHull(flat);
+            if (!desc) continue; // degenerate sliver
+            world.createCollider(desc.setDensity(1).setFriction(FRICTION[state.friction]).setRestitution(BOUNCE[state.bounce]), body);
         }
         out.push({ path: p.shape.path, d: p.shape.d, dx, dy, letter: p.letter, word: p.word, line: p.line });
     }
-    return { body, parts: out, line, at: 0 };
+    // Squared reach from the origin, for cheap hit-test rejection.
+    const r2 = pts.reduce((m, [x, y]) => Math.max(m, x * x + y * y), 0) + fontSize * fontSize * 0.05;
+    const it = { body, parts: out, pts, shapes, r2, line, at: 0, live: false, frozen: false, still: 0 };
+    byHandle.set(body.handle, it);
+    return it;
+}
+
+/** A body's position and angle in poster units. */
+function pose(it) {
+    const t = it.body.translation();
+    return { x: t.x * ppm, y: t.y * ppm, a: it.body.rotation() };
 }
 
 /* ── falling ───────────────────────────────────────────────────────── */
@@ -578,34 +674,38 @@ function drop() {
     const lines = items.reduce((n, it) => Math.max(n, it.line + 1), 0);
     items.forEach((it, i) => {
         if (state.release === 'together') it.at = 0;
-        else if (state.release === 'cascade') it.at = (lines - 1 - it.line) * 0.16 + (i % 7) * 0.012;
+        // Line by line from the bottom, over no more than ~2.5 s however long the text.
+        else if (state.release === 'cascade') it.at = (lines - 1 - it.line) * Math.min(0.16, 2.5 / lines) + (i % 7) * 0.012;
         else it.at = Math.random() * Math.min(2.2, 0.6 + items.length * 0.012);
     });
     lastRelease = items.reduce((t, it) => Math.max(t, it.at), 0);
+    waiting = items.length;
+    moving = 0;
     makeDetailBodies();
     updateButtons();
     startLoop();
 }
 
 function release(it) {
+    if (it.frozen) thaw(it);
+    if (it.live) return;
+    it.live = true;
     const b = it.body;
-    if (b.isDynamic()) return;
-    b.setType('dynamic');
-    b.setAwake(true);
+    b.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
     // A nudge so identical letters don't fall in lockstep.
-    b.setAngularVelocity((Math.random() - 0.5) * 0.8);
-    b.setLinearVelocity(Vec2((Math.random() - 0.5) * 0.3, 0));
+    b.setAngvel((Math.random() - 0.5) * 0.8, true);
+    b.setLinvel({ x: ((Math.random() - 0.5) * 30) / ppm, y: 0 }, true);
 }
 
 function shake() {
     if (phase === 'composed') { drop(); return; }
     for (const it of items) {
         const b = it.body;
-        if (!b.isDynamic()) release(it);
-        b.setAwake(true);
-        const m = b.getMass();
-        b.applyLinearImpulse(Vec2((Math.random() - 0.5) * 6 * m, -(4 + Math.random() * 6) * m), b.getWorldCenter(), true);
-        b.applyAngularImpulse((Math.random() - 0.5) * 2 * b.getInertia(), true);
+        release(it);
+        b.wakeUp();
+        const m = b.mass();
+        b.applyImpulse({ x: ((Math.random() - 0.5) * 600 * m) / ppm, y: (-(400 + Math.random() * 600) * m) / ppm }, true);
+        b.applyTorqueImpulse((Math.random() - 0.5) * 2 * b.principalInertia(), true);
     }
     phase = 'falling';
     quiet = 0;
@@ -616,20 +716,23 @@ function shake() {
 
 /** Static boxes under the details, when letters should land on them. */
 function makeDetailBodies() {
-    for (const b of detailBodies) world.destroyBody(b);
+    for (const b of detailBodies) world.removeRigidBody(b);
+    const had = detailBodies.length;
     detailBodies = [];
-    if (!state.solid || phase === 'composed') return;
-    for (const key of Object.keys(DETAIL_BASE)) {
-        const box = detailBox(key);
-        if (!box) continue;
-        const b = world.createBody({ type: 'static', position: Vec2((box.x + box.w / 2) / PPM, (box.y + box.h / 2) / PPM) });
-        b.createFixture(new Box(box.w / 2 / PPM, box.h / 2 / PPM), { friction: FRICTION[state.friction] });
-        detailBodies.push(b);
-        // Wake anything resting nearby so it notices the change.
-        world.queryAABB({ lowerBound: Vec2(box.x / PPM - 0.5, box.y / PPM - 0.5), upperBound: Vec2((box.x + box.w) / PPM + 0.5, (box.y + box.h) / PPM + 0.5) }, (fx) => {
-            fx.getBody().setAwake(true);
-            return true;
-        });
+    if (state.solid && phase !== 'composed') {
+        for (const key of Object.keys(DETAIL_BASE)) {
+            const box = detailBox(key);
+            if (!box) continue;
+            const b = world.createRigidBody(RAPIER.RigidBodyDesc.fixed()
+                .setTranslation((box.x + box.w / 2) / ppm, (box.y + box.h / 2) / ppm));
+            world.createCollider(RAPIER.ColliderDesc.cuboid(box.w / 2 / ppm, box.h / 2 / ppm).setFriction(FRICTION[state.friction]), b);
+            detailBodies.push(b);
+        }
+    }
+    // Anything resting on (or under) a moved detail has to notice.
+    if (had || detailBodies.length) {
+        thawAll();
+        for (const it of items) if (it.live) it.body.wakeUp();
     }
 }
 
@@ -660,38 +763,117 @@ function frame(now) {
         n++;
     }
     if (acc > STEP) acc = 0; // too slow to keep up: let the fall run slow rather than stutter
+    const t0 = performance.now();
     draw();
+    perf.draw += performance.now() - t0;
+    perf.frames++;
     if (phase === 'falling' || drag) raf = requestAnimationFrame(frame);
 }
 
+let stepCount = 0;
+let waiting = 0;   // letters not yet let go
+let moving = 0;    // letters live and not frozen (refreshed every few steps)
+const perf = { step: 0, steps: 0, draw: 0, frames: 0 };
+
 function step() {
     simTime += STEP;
-    for (const it of items) if (it.at <= simTime && !it.body.isDynamic()) release(it);
-    world.step(STEP, 8, 3);
-    if (drag && drag.joint) drag.joint.setTarget(drag.target);
+    stepCount++;
+    if (waiting) {
+        let room = LIVE_CAP - moving;
+        waiting = 0;
+        for (const it of items) {
+            if (it.live) continue;
+            if (it.at <= simTime && room > 0) { release(it); room--; moving++; } else waiting++;
+        }
+        // Held back by the cap: the settle clock starts once the last one goes.
+        if (!waiting) lastRelease = Math.max(lastRelease, simTime);
+    }
+    if (drag && drag.kind === 'body') pull(drag);
+    const t0 = performance.now();
+    world.step();
+    perf.step += performance.now() - t0;
+    perf.steps++;
 
-    // Big piles never fall asleep on their own in Box2D — one jittering letter
-    // keeps its whole island awake — so call it settled once everything is slow.
-    if (phase !== 'falling' || drag || simTime < lastRelease + 0.3) return;
+    // Checked a few times a second: reading thousands of velocities every step adds up.
+    if (phase !== 'falling' || stepCount % 6) return;
+    const dt = STEP * 6;
     let maxV = 0;
+    moving = 0;
     for (const it of items) {
         const b = it.body;
-        if (!b.isAwake() || !b.isDynamic()) continue;
-        maxV = Math.max(maxV, b.getLinearVelocity().length() + Math.abs(b.getAngularVelocity()) * 0.3);
+        if (!it.live || it.frozen || b.isSleeping()) continue;
+        const v = b.linvel();
+        // Poster units per second, so the bar is the same at any letter size.
+        const speed = Math.hypot(v.x, v.y) * ppm + Math.abs(b.angvel()) * fontSize * 0.3;
+        maxV = Math.max(maxV, speed);
+        // A letter that has kept still a while is frozen in place: the pile
+        // under the surface stops costing anything, so thousands of letters
+        // stay quick. It still holds up whatever lands on it.
+        // "Still" is relative to the letter: a tenth of its size per second... or less.
+        it.still = speed < Math.max(5, fontSize * 0.6) ? it.still + dt : 0;
+        if (it.still > 0.4 && !(drag && drag.item === it)) freeze(it); else moving++;
     }
+    // A big pile can keep one letter jittering for ever, so call it settled
+    // once everything is slow.
+    if (drag || waiting || simTime < lastRelease + 0.3) return;
     const since = simTime - lastRelease;
-    if (maxV < 0.06 || (since > 10 && maxV < 0.25) || since > 20) quiet += STEP; else quiet = 0;
-    if (quiet > 0.6) settle();
+    if (!moving || maxV < 6 || (since > 10 && maxV < 25) || since > 20) quiet += dt; else quiet = 0;
+    if (quiet > 0.6 || !moving) settle();
+}
+
+function freeze(it) {
+    it.frozen = true;
+    it.body.setBodyType(RAPIER.RigidBodyType.Fixed, false);
+}
+
+function thaw(it) {
+    it.frozen = false;
+    it.still = 0;
+    it.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
+}
+
+/** Bring a frozen pile back to life (shake, drag, moved details). */
+function thawAll() {
+    for (const it of items) if (it.frozen) thaw(it);
 }
 
 function settle() {
     for (const it of items) {
-        it.body.setLinearVelocity(Vec2(0, 0));
-        it.body.setAngularVelocity(0);
-        it.body.setAwake(false);
+        if (!it.live || it.frozen) continue;
+        it.body.setLinvel({ x: 0, y: 0 }, false);
+        it.body.setAngvel(0, false);
+        it.body.sleep();
     }
     phase = 'settled';
     updateButtons();
+}
+
+/**
+ * Drag: a stiff spring from the grabbed point to the pointer, applied as an
+ * impulse at that point so the letter swings and hangs as it's carried.
+ */
+function pull(d) {
+    const b = d.item.body;
+    const t = b.translation();
+    const a = b.rotation();
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    const px = t.x + c * d.lx - s * d.ly;
+    const py = t.y + s * d.lx + c * d.ly;
+    const com = b.worldCom ? b.worldCom() : t;
+    const v = b.linvel();
+    const w = b.angvel();
+    // Current velocity of the grabbed point.
+    const vx = v.x - w * (py - com.y);
+    const vy = v.y + w * (px - com.x);
+    const k = 18;
+    const m = b.mass();
+    const gain = 0.35;
+    b.applyImpulseAtPoint({
+        x: m * gain * ((d.tx - px) * k - vx),
+        y: m * gain * ((d.ty - py) * k - vy) - m * (GRAVITY / ppm) * STEP,
+    }, { x: px, y: py }, true);
+    b.setAngvel(w * 0.97, true);
 }
 
 function updateButtons() {
@@ -775,11 +957,11 @@ function paint(c, k) {
     c.clip();
 
     for (const it of items) {
-        const p = it.body.getPosition();
-        const a = it.body.getAngle();
+        const p = pose(it);
+        if (p.y < -fontSize * 2) continue; // still above the poster
         c.save();
-        c.translate(p.x * PPM, p.y * PPM);
-        c.rotate(a);
+        c.translate(p.x, p.y);
+        c.rotate(p.a);
         for (const part of it.parts) {
             c.fillStyle = letterColor(part, totalLetters);
             if (part.dx || part.dy) {
@@ -810,7 +992,7 @@ function paint(c, k) {
 
 /* ── pointer: drag letters and details ─────────────────────────────── */
 
-let drag = null; // { kind: 'body', joint, target } | { kind: 'detail', key, ox, oy }
+let drag = null; // { kind: 'body', item, lx, ly, tx, ty } | { kind: 'detail', key, ox, oy }
 
 function toPoster(e) {
     const r = el.canvas.getBoundingClientRect();
@@ -827,17 +1009,31 @@ function hitDetail(pt) {
     return null;
 }
 
+const hitCtx = document.createElement('canvas').getContext('2d');
+
+/** The letter under a poster point, tested against its drawn outline. */
 function hitBody(pt) {
-    const v = Vec2(pt.x / PPM, pt.y / PPM);
-    const d = 0.02;
-    let found = null;
-    world.queryAABB({ lowerBound: Vec2(v.x - d, v.y - d), upperBound: Vec2(v.x + d, v.y + d) }, (fx) => {
-        const b = fx.getBody();
-        if (b === ground || detailBodies.includes(b)) return true;
-        if (fx.testPoint(v)) { found = b; return false; }
-        return true;
-    });
-    return found;
+    const slop = Math.max(3, fontSize * 0.04);
+    for (let i = items.length - 1; i >= 0; i--) {
+        const it = items[i];
+        const p = pose(it);
+        const dx = pt.x - p.x;
+        const dy = pt.y - p.y;
+        if (dx * dx + dy * dy > it.r2) continue;
+        // Into the body's own frame.
+        const c = Math.cos(-p.a);
+        const s = Math.sin(-p.a);
+        const lx = c * dx - s * dy;
+        const ly = s * dx + c * dy;
+        for (const part of it.parts) {
+            const x = lx - part.dx;
+            const y = ly - part.dy;
+            if (hitCtx.isPointInPath(part.path, x, y)
+                || hitCtx.isPointInPath(part.path, x + slop, y) || hitCtx.isPointInPath(part.path, x - slop, y)
+                || hitCtx.isPointInPath(part.path, x, y + slop) || hitCtx.isPointInPath(part.path, x, y - slop)) return { it, lx, ly };
+        }
+    }
+    return null;
 }
 
 el.canvas.addEventListener('pointerdown', (e) => {
@@ -848,9 +1044,9 @@ el.canvas.addEventListener('pointerdown', (e) => {
         const d = state.details[key];
         drag = { kind: 'detail', key, ox: pt.x - d.x, oy: pt.y - d.y };
     } else {
-        const body = hitBody(pt);
-        if (!body) return;
-        const it = items.find((x) => x.body === body);
+        const hit = hitBody(pt);
+        if (!hit) return;
+        const { it } = hit;
         clearTimeout(autoDropTimer);
         if (phase === 'composed') {
             // Grabbing a letter before the drop lets it go on its own.
@@ -859,10 +1055,10 @@ el.canvas.addEventListener('pointerdown', (e) => {
             for (const x of items) x.at = Infinity;
             updateButtons();
         }
-        if (it) release(it);
-        const target = Vec2(pt.x / PPM, pt.y / PPM);
-        const joint = world.createJoint(new MouseJoint({ maxForce: 600 * body.getMass(), frequencyHz: 6, dampingRatio: 0.8 }, ground, body, target));
-        drag = { kind: 'body', joint, target };
+        thawAll();
+        release(it);
+        // Hold it by the point that was grabbed (body frame, metres).
+        drag = { kind: 'body', item: it, lx: hit.lx / ppm, ly: hit.ly / ppm, tx: pt.x / ppm, ty: pt.y / ppm };
         phase = 'falling';
         quiet = 0;
         startLoop();
@@ -880,7 +1076,8 @@ el.canvas.addEventListener('pointermove', (e) => {
         return;
     }
     if (drag.kind === 'body') {
-        drag.target = Vec2(pt.x / PPM, pt.y / PPM);
+        drag.tx = pt.x / ppm;
+        drag.ty = pt.y / ppm;
     } else {
         moveDetail(drag.key, pt.x - drag.ox, pt.y - drag.oy);
         draw();
@@ -890,7 +1087,6 @@ el.canvas.addEventListener('pointermove', (e) => {
 function endDrag() {
     if (!drag) return;
     if (drag.kind === 'body') {
-        world.destroyJoint(drag.joint);
         quiet = 0;
         startLoop();
     } else {
@@ -955,9 +1151,10 @@ function exportSvg() {
         '<g id="letters">',
     ];
     for (const it of items) {
-        const p = it.body.getPosition();
-        const deg = (it.body.getAngle() * 180) / Math.PI;
-        out.push(`<g transform="translate(${n2(p.x * PPM)} ${n2(p.y * PPM)}) rotate(${n2(deg)})">`);
+        const p = pose(it);
+        if (p.y < -fontSize * 2) continue;
+        const deg = (p.a * 180) / Math.PI;
+        out.push(`<g transform="translate(${n2(p.x)} ${n2(p.y)}) rotate(${n2(deg)})">`);
         for (const part of it.parts) {
             const t = part.dx || part.dy ? ` transform="translate(${n2(part.dx)} ${n2(part.dy)})"` : '';
             out.push(`<path fill="${letterColor(part, totalLetters)}"${t} d="${part.d}"/>`);
@@ -1029,9 +1226,10 @@ function wireRange(input, out, key, fmt, after, live = after) {
 function physicsChanged() {
     if (!world) return;
     for (const it of items) {
-        for (let fx = it.body.getFixtureList(); fx; fx = fx.getNext()) {
-            fx.setFriction(FRICTION[state.friction]);
-            fx.setRestitution(BOUNCE[state.bounce]);
+        for (let i = 0; i < it.body.numColliders(); i++) {
+            const c = it.body.collider(i);
+            c.setFriction(FRICTION[state.friction]);
+            c.setRestitution(BOUNCE[state.bounce]);
         }
     }
 }
@@ -1151,4 +1349,32 @@ fit();
 rebuild();
 
 // For checking the page from the console or a test.
-window.letterfall = { state, get phase() { return phase; }, get items() { return items; }, drop, shake, compose };
+window.letterfall = { state, get phase() { return phase; }, get items() { return items; }, get fontSize() { return fontSize; }, drop, shake, compose, measure, perf: () => { const r = { stepMs: (perf.step / perf.steps).toFixed(1), drawMs: (perf.draw / perf.frames).toFixed(1), steps: perf.steps, simTime: simTime.toFixed(1), live: items.filter((i) => i.live && !i.frozen).length, frozen: items.filter((i) => i.frozen).length, asleep: items.filter((i) => i.live && !i.frozen && i.body.isSleeping()).length, waiting: items.filter((i) => !i.live).length, lastRelease: lastRelease.toFixed(1), colliders: world.colliders.len() }; perf.step = perf.steps = perf.draw = perf.frames = 0; return r; } };
+
+/** Share of the pile area the settled letters cover, by column heights. */
+function measure() {
+    const { w, h } = pileArea();
+    const inset = state.bleed ? 0 : margin();
+    const floor = posterH() - inset;
+    const cols = new Array(100).fill(floor);
+    for (const it of items) {
+        const p = pose(it);
+        const c = Math.cos(p.a);
+        const s = Math.sin(p.a);
+        for (const piece of it.shapes) {
+            let x0 = Infinity;
+            let x1 = -Infinity;
+            let top = Infinity;
+            for (const [x, y] of piece) {
+                const px = p.x + c * x - s * y;
+                x0 = Math.min(x0, px);
+                x1 = Math.max(x1, px);
+                top = Math.min(top, p.y + s * x + c * y);
+            }
+            const a = Math.max(0, Math.floor(((x0 - inset) / w) * 100));
+            const b = Math.min(99, Math.floor(((x1 - inset) / w) * 100));
+            for (let k = a; k <= b; k++) cols[k] = Math.min(cols[k], top);
+        }
+    }
+    return cols.reduce((a, y) => a + (floor - y), 0) / 100 / h;
+}
