@@ -4,14 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="title" content="Inertia Brush — Radical Graphics" />
-    <meta name="description" content="A painting brush with weight and momentum. Fast strokes swell, colors come from an image under the canvas, and the whole painting exports as huge, fine-lined vectors." />
+    <meta name="description" content="A painting brush with weight and momentum. Fast strokes swell into wide flat shapes coloured from an image under the canvas, and the whole painting exports as huge, fine-lined vectors." />
     <meta property="og:title" content="Inertia Brush — Radical Graphics" />
     <meta property="og:description" content="A painting brush with weight and momentum. Colors sampled from an image, exported as huge vectors." />
     <meta property="og:image" content="https://radical.graphics/assets/radical_logo.png" />
     <title>Inertia Brush — Radical Graphics</title>
     <link rel="icon" href="/favicon.ico">
     <link rel="stylesheet" href="https://use.typekit.net/tok0jjl.css">
-    <link rel="stylesheet" href="brush.css?v=2">
+    <link rel="stylesheet" href="brush.css?v=3">
 </head>
 
 <body>
@@ -53,10 +53,17 @@
                 <div class="group">
                     <span class="groupLabel">Preset</span>
                     <div class="optRow" id="optPreset" role="radiogroup" aria-label="Brush preset">
-                        <button class="opt pill" data-val="silk" role="radio">Silk</button>
-                        <button class="opt pill" data-val="ribbon" role="radio">Ribbon</button>
-                        <button class="opt pill" data-val="hair" role="radio">Hair</button>
+                        <button class="opt pill" data-val="bands" role="radio">Bands</button>
+                        <button class="opt pill" data-val="nib" role="radio">Nib</button>
+                        <button class="opt pill" data-val="glass" role="radio">Glass</button>
                         <button class="opt pill" data-val="loops" role="radio">Loops</button>
+                        <button class="opt pill" data-val="hair" role="radio">Hair</button>
+                    </div>
+
+                    <span class="groupLabel">Nib</span>
+                    <div class="optRow" id="optNib" role="radiogroup" aria-label="Nib">
+                        <button class="opt pill" data-val="turn" role="radio">Turns with stroke</button>
+                        <button class="opt pill" data-val="fixed" role="radio">Fixed angle</button>
                     </div>
 
                     <span class="groupLabel">Brush</span>
@@ -143,6 +150,6 @@
         </div>
     </main>
 
-    <script type="module" src="brush.js?v=2"></script>
+    <script type="module" src="brush.js?v=3"></script>
 </body>
 </html>

@@ -1,8 +1,10 @@
 // Inertia Brush — radical.graphics/brush
 //
-// A brush of many bristles, each a damped spring chasing the pointer. Each
-// bristle leaves quadratic curves whose width grows with its speed and whose
-// colour is sampled from a source image under the paper. Everything drawn is
+// A brush of a few ribbons, each a damped spring chasing the pointer. Each step
+// a ribbon lays down one filled shape, bounded by curved edges either side of
+// its path; the faster it moves the wider that shape. The shape is filled flat
+// with the colour of a single pixel of the source image under the paper, so
+// layered strokes rebuild the image loosely, in blocks. Everything drawn is
 // kept as vector segments, so the painting can be replayed at any size: the
 // live canvases, a huge PNG, or SVG split across as many files as it needs.
 
@@ -10,7 +12,9 @@
 
 const DOC_LONG = 2000;         // long edge of the document, in document units
 const SAMPLE_LONG = 2048;      // long edge of the colour-sampling bitmap
-const STRIDE = 11;             // x0 y0 cx cy x1 y1 width r g b a
+// One segment: left edge (x0 y0 cx cy x1 y1), right edge (same), fill rgba,
+// edge-line rgba, edge-line width.
+const STRIDE = 21;
 const FIXED_DT = 1000 / 60;    // physics runs at 60 Hz regardless of display rate
 
 const doc = { w: DOC_LONG, h: Math.round(DOC_LONG * 2 / 3) };
@@ -18,22 +22,27 @@ const doc = { w: DOC_LONG, h: Math.round(DOC_LONG * 2 / 3) };
 // ── Settings ────────────────────────────────────────────────────────────────
 
 const BRUSH_SLIDERS = [
-    { key: 'bristles', label: 'Bristles', min: 1, max: 48, step: 1 },
-    { key: 'spread', label: 'Spread', min: 0, max: 120, step: 1 },
+    { key: 'bristles', label: 'Ribbons', min: 1, max: 40, step: 1 },
+    { key: 'spread', label: 'Spread', min: 0, max: 300, step: 1 },
     { key: 'stiffness', label: 'Pull', min: 0.01, max: 0.5, step: 0.005 },
     { key: 'inertia', label: 'Inertia', min: 0.5, max: 0.985, step: 0.005 },
-    { key: 'variance', label: 'Bristle variance', min: 0, max: 1, step: 0.01 },
-    { key: 'minWidth', label: 'Slow width', min: 0.05, max: 10, step: 0.05 },
-    { key: 'maxWidth', label: 'Fast width', min: 0.1, max: 60, step: 0.1 },
+    { key: 'variance', label: 'Ribbon variance', min: 0, max: 1, step: 0.01 },
+    { key: 'minWidth', label: 'Slow width', min: 0, max: 40, step: 0.1 },
+    { key: 'maxWidth', label: 'Fast width', min: 0.5, max: 400, step: 0.5 },
     { key: 'speedRef', label: 'Speed for full width', min: 2, max: 120, step: 1 },
+    { key: 'nibAngle', label: 'Nib angle (fixed nib)', min: 0, max: 180, step: 1 },
     { key: 'curl', label: 'Curl', min: 0, max: 0.4, step: 0.005 },
     { key: 'tail', label: 'Follow-through', min: 0, max: 1, step: 0.01 },
 ];
 
 const COLOR_SLIDERS = [
-    { key: 'alpha', label: 'Opacity', min: 0.01, max: 1, step: 0.01 },
+    { key: 'alpha', label: 'Fill opacity', min: 0, max: 1, step: 0.01 },
     { key: 'fadeFast', label: 'Fade when fast', min: 0, max: 1, step: 0.01 },
+    { key: 'hold', label: 'Colour block length', min: 1, max: 30, step: 1 },
     { key: 'jitter', label: 'Colour jitter', min: 0, max: 80, step: 1 },
+    { key: 'edges', label: 'Edge line opacity', min: 0, max: 1, step: 0.01 },
+    { key: 'edgeDark', label: 'Edge line darkness', min: 0, max: 1, step: 0.01 },
+    { key: 'edgeWidth', label: 'Edge line width', min: 0.05, max: 4, step: 0.05 },
     { key: 'sourceView', label: 'Show source', min: 0, max: 1, step: 0.01 },
 ];
 
@@ -42,29 +51,29 @@ const LAYER_SLIDERS = [
 ];
 
 const EXPORT_SLIDERS = [
-    { key: 'weight', label: 'Line weight on export', min: 0.05, max: 2, step: 0.05 },
+    { key: 'weight', label: 'Edge line weight on export', min: 0.05, max: 2, step: 0.05 },
 ];
 
 const PRESETS = {
-    silk:   { bristles: 18, spread: 16, stiffness: 0.06, inertia: 0.9,  variance: 0.55, minWidth: 0.2, maxWidth: 5,  speedRef: 40, curl: 0,    tail: 0.6, alpha: 0.3 },
-    ribbon: { bristles: 30, spread: 46, stiffness: 0.12, inertia: 0.82, variance: 0.15, minWidth: 0.3, maxWidth: 9,  speedRef: 30, curl: 0,    tail: 0.4, alpha: 0.45 },
-    hair:   { bristles: 40, spread: 30, stiffness: 0.03, inertia: 0.94, variance: 0.9,  minWidth: 0.1, maxWidth: 1.6, speedRef: 50, curl: 0.01, tail: 0.8, alpha: 0.5 },
-    loops:  { bristles: 10, spread: 20, stiffness: 0.04, inertia: 0.95, variance: 0.6,  minWidth: 0.3, maxWidth: 14, speedRef: 35, curl: 0.12, tail: 1,   alpha: 0.25 },
+    bands:  { bristles: 3,  spread: 90,  stiffness: 0.05, inertia: 0.92, variance: 0.5,  minWidth: 1,   maxWidth: 160, speedRef: 45, nib: 'turn',  nibAngle: 30, curl: 0,    tail: 0.7, alpha: 0.75, fadeFast: 0,   hold: 3,  edges: 0.5,  edgeDark: 0.6, edgeWidth: 0.5 },
+    nib:    { bristles: 1,  spread: 0,   stiffness: 0.08, inertia: 0.88, variance: 0,    minWidth: 6,   maxWidth: 140, speedRef: 40, nib: 'fixed', nibAngle: 35, curl: 0,    tail: 0.5, alpha: 0.6,  fadeFast: 0,   hold: 5,  edges: 0.35, edgeDark: 0.4, edgeWidth: 0.4 },
+    glass:  { bristles: 6,  spread: 140, stiffness: 0.03, inertia: 0.94, variance: 0.7,  minWidth: 0,   maxWidth: 260, speedRef: 60, nib: 'turn',  nibAngle: 30, curl: 0,    tail: 1,   alpha: 0.18, fadeFast: 0.2, hold: 8,  edges: 0.4,  edgeDark: 0.3, edgeWidth: 0.3 },
+    loops:  { bristles: 4,  spread: 40,  stiffness: 0.04, inertia: 0.95, variance: 0.6,  minWidth: 0.5, maxWidth: 70,  speedRef: 35, nib: 'turn',  nibAngle: 30, curl: 0.12, tail: 1,   alpha: 0.7,  fadeFast: 0,   hold: 2,  edges: 0.6,  edgeDark: 0.8, edgeWidth: 0.4 },
+    hair:   { bristles: 24, spread: 60,  stiffness: 0.03, inertia: 0.94, variance: 0.9,  minWidth: 0.1, maxWidth: 3,   speedRef: 50, nib: 'turn',  nibAngle: 30, curl: 0.01, tail: 0.8, alpha: 0.6,  fadeFast: 0,   hold: 1,  edges: 0,    edgeDark: 0,   edgeWidth: 0.3 },
 };
 
 const settings = {
-    preset: 'silk',
-    ...PRESETS.silk,
+    preset: 'bands',
+    ...PRESETS.bands,
     color: 'sample',
     solid: '#1b1b1b',
     paper: '#ffffff',
-    fadeFast: 0.3,
-    jitter: 12,
+    jitter: 10,
     sourceView: 0.15,
     weight: 1,
 };
 
-const SETTINGS_KEY = 'ib.settings.v1';
+const SETTINGS_KEY = 'ib.settings.v2';
 try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
     if (saved && typeof saved === 'object') Object.assign(settings, saved);
@@ -94,15 +103,13 @@ let view = { scale: 1, cssW: 0, cssH: 0, dpr: 1 };
 
 class SegBuffer {
     constructor(cap = 4096) { this.data = new Float32Array(cap * STRIDE); this.count = 0; }
-    push(x0, y0, cx, cy, x1, y1, w, r, g, b, a) {
+    push(seg) {
         if ((this.count + 1) * STRIDE > this.data.length) {
             const next = new Float32Array(this.data.length * 2);
             next.set(this.data);
             this.data = next;
         }
-        const d = this.data, o = this.count * STRIDE;
-        d[o] = x0; d[o + 1] = y0; d[o + 2] = cx; d[o + 3] = cy; d[o + 4] = x1; d[o + 5] = y1;
-        d[o + 6] = w; d[o + 7] = r; d[o + 8] = g; d[o + 9] = b; d[o + 10] = a;
+        this.data.set(seg, this.count * STRIDE);
         this.count++;
     }
     truncate(n) { this.count = Math.min(this.count, n); }
@@ -119,16 +126,32 @@ class SegBuffer {
     }
 }
 
+// Each segment is a closed shape: along the left edge, across, back along the
+// right edge. Edge lines, when on, trace the two curved sides only.
 function drawSegments(ctx, buf, from, to, weight = 1) {
     const d = buf.data;
     for (let i = from; i < to; i++) {
         const o = i * STRIDE;
-        ctx.strokeStyle = `rgba(${d[o + 7] | 0},${d[o + 8] | 0},${d[o + 9] | 0},${d[o + 10]})`;
-        ctx.lineWidth = d[o + 6] * weight;
-        ctx.beginPath();
-        ctx.moveTo(d[o], d[o + 1]);
-        ctx.quadraticCurveTo(d[o + 2], d[o + 3], d[o + 4], d[o + 5]);
-        ctx.stroke();
+        if (d[o + 15] > 0) {
+            ctx.fillStyle = `rgba(${d[o + 12] | 0},${d[o + 13] | 0},${d[o + 14] | 0},${d[o + 15]})`;
+            ctx.beginPath();
+            ctx.moveTo(d[o], d[o + 1]);
+            ctx.quadraticCurveTo(d[o + 2], d[o + 3], d[o + 4], d[o + 5]);
+            ctx.lineTo(d[o + 10], d[o + 11]);
+            ctx.quadraticCurveTo(d[o + 8], d[o + 9], d[o + 6], d[o + 7]);
+            ctx.closePath();
+            ctx.fill();
+        }
+        if (d[o + 19] > 0) {
+            ctx.strokeStyle = `rgba(${d[o + 16] | 0},${d[o + 17] | 0},${d[o + 18] | 0},${d[o + 19]})`;
+            ctx.lineWidth = d[o + 20] * weight;
+            ctx.beginPath();
+            ctx.moveTo(d[o], d[o + 1]);
+            ctx.quadraticCurveTo(d[o + 2], d[o + 3], d[o + 4], d[o + 5]);
+            ctx.moveTo(d[o + 6], d[o + 7]);
+            ctx.quadraticCurveTo(d[o + 8], d[o + 9], d[o + 10], d[o + 11]);
+            ctx.stroke();
+        }
     }
 }
 
@@ -317,9 +340,11 @@ function makeBristles() {
             d: Math.min(0.995, settings.inertia * (1 + (Math.random() * 2 - 1) * v * 0.06)),
             phase: Math.random() * Math.PI * 2,
             freq: 0.03 + Math.random() * 0.05,
-            jr: (Math.random() * 2 - 1), jg: (Math.random() * 2 - 1), jb: (Math.random() * 2 - 1),
-            x: 0, y: 0, vx: 0, vy: 0,
-            p1x: NaN, p1y: NaN, p2x: NaN, p2y: NaN,
+            // Ribbons differ in width, so a stroke has broad bands and thin ones.
+            ws: n === 1 ? 1 : 1 - v * 0.85 * Math.random(),
+            x: 0, y: 0, vx: 0, vy: 0, dx: 1, dy: 0,
+            hist: [NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN], // L1 R1 L2 R2 (x, y each)
+            hold: 0, cr: 0, cg: 0, cb: 0,
             w: settings.minWidth,
         });
     }
@@ -336,13 +361,16 @@ function bristleTarget(b, out) {
 
 const tmpT = { x: 0, y: 0 };
 const rgb = [0, 0, 0];
+const seg = new Float32Array(STRIDE);
 
 function resetBristles() {
     for (const b of brush.bristles) {
         bristleTarget(b, tmpT);
         b.x = tmpT.x; b.y = tmpT.y; b.vx = 0; b.vy = 0;
-        b.p1x = b.p1y = b.p2x = b.p2y = NaN;
-        b.w = settings.minWidth;
+        b.dx = brush.dir.x; b.dy = brush.dir.y;
+        b.hist.fill(NaN);
+        b.hold = 0;
+        b.w = settings.minWidth * b.ws;
     }
 }
 
@@ -421,25 +449,63 @@ function step() {
         const f = Math.min(1, speed / settings.speedRef);
         const ease = f * f * (3 - 2 * f);
         const press = pointer.pressure > 0 && pointer.pressure !== 0.5 ? 0.4 + pointer.pressure * 1.2 : 1;
-        const wt = (settings.minWidth + (settings.maxWidth - settings.minWidth) * ease) * press;
+        const wt = (settings.minWidth + (settings.maxWidth - settings.minWidth) * ease) * press * b.ws;
         b.w += (wt - b.w) * 0.25;
 
-        if (paint && !isNaN(b.p2x)) {
-            // Curve from the midpoint of the last two positions to the midpoint
-            // of the next two, bent through the middle one: smooth joins, no kinks.
-            const x0 = (b.p2x + b.p1x) / 2, y0 = (b.p2y + b.p1y) / 2;
-            const x1 = (b.p1x + b.x) / 2, y1 = (b.p1y + b.y) / 2;
-            if (Math.abs(x1 - x0) + Math.abs(y1 - y0) > 0.05) {
+        // The nib: across the ribbon's own direction of travel, or at a fixed angle
+        // (calligraphy: the shape thins when it moves along the nib).
+        let nx, ny;
+        if (settings.nib === 'fixed') {
+            const a = settings.nibAngle * Math.PI / 180;
+            nx = Math.cos(a); ny = Math.sin(a);
+        } else {
+            if (speed > 0.15) {
+                b.dx += (b.vx / speed - b.dx) * 0.35;
+                b.dy += (b.vy / speed - b.dy) * 0.35;
+                const n = Math.hypot(b.dx, b.dy) || 1;
+                b.dx /= n; b.dy /= n;
+            }
+            nx = -b.dy; ny = b.dx;
+        }
+        const hw = b.w / 2;
+        const lx = b.x + nx * hw, ly = b.y + ny * hw;
+        const rx = b.x - nx * hw, ry = b.y - ny * hw;
+        const h = b.hist; // [L1x L1y R1x R1y L2x L2y R2x R2y]
+
+        if (paint && !isNaN(h[4])) {
+            // Each edge runs from the midpoint of its last two points to the
+            // midpoint of the next two, bent through the middle one, so
+            // neighbouring shapes meet edge to edge along a smooth curve.
+            const cx = (h[4] + h[0] + h[2] + h[6]) / 4, cy = (h[5] + h[1] + h[3] + h[7]) / 4;
+            if (--b.hold <= 0) {
+                // A new colour block: one pixel, held flat for the next few shapes.
                 if (settings.color === 'solid') { rgb[0] = solidRGB[0]; rgb[1] = solidRGB[1]; rgb[2] = solidRGB[2]; }
-                else sampleAt(b.p1x, b.p1y, rgb);
+                else sampleAt(cx, cy, rgb);
                 const j = settings.jitter;
-                const r = clamp255(rgb[0] + b.jr * j), g = clamp255(rgb[1] + b.jg * j), bl = clamp255(rgb[2] + b.jb * j);
-                const a = settings.alpha * (1 - settings.fadeFast * ease) * tailFade;
-                if (a > 0.003) layer.segs.push(x0, y0, b.p1x, b.p1y, x1, y1, b.w, r, g, bl, a);
+                b.cr = clamp255(rgb[0] + (Math.random() * 2 - 1) * j);
+                b.cg = clamp255(rgb[1] + (Math.random() * 2 - 1) * j);
+                b.cb = clamp255(rgb[2] + (Math.random() * 2 - 1) * j);
+                b.hold = settings.hold | 0;
+            }
+            const fade = (1 - settings.fadeFast * ease) * tailFade;
+            const a = settings.alpha * fade;
+            const ea = settings.edges * fade;
+            if (a > 0.003 || ea > 0.003) {
+                seg[0] = (h[4] + h[0]) / 2; seg[1] = (h[5] + h[1]) / 2;
+                seg[2] = h[0]; seg[3] = h[1];
+                seg[4] = (h[0] + lx) / 2; seg[5] = (h[1] + ly) / 2;
+                seg[6] = (h[6] + h[2]) / 2; seg[7] = (h[7] + h[3]) / 2;
+                seg[8] = h[2]; seg[9] = h[3];
+                seg[10] = (h[2] + rx) / 2; seg[11] = (h[3] + ry) / 2;
+                seg[12] = b.cr; seg[13] = b.cg; seg[14] = b.cb; seg[15] = a > 0.003 ? a : 0;
+                const k = 1 - settings.edgeDark;
+                seg[16] = b.cr * k; seg[17] = b.cg * k; seg[18] = b.cb * k; seg[19] = ea > 0.003 ? ea : 0;
+                seg[20] = settings.edgeWidth;
+                layer.segs.push(seg);
             }
         }
-        b.p2x = b.p1x; b.p2y = b.p1y;
-        b.p1x = b.x; b.p1y = b.y;
+        h[4] = h[0]; h[5] = h[1]; h[6] = h[2]; h[7] = h[3];
+        h[0] = lx; h[1] = ly; h[2] = rx; h[3] = ry;
     }
 
     if (paint) drawSegments(layer.ctx, layer.segs, from, layer.segs.count);
@@ -625,7 +691,7 @@ const brushInputs = buildSliders($('ibBrushSliders'), BRUSH_SLIDERS, (k) => sett
 
 const colorInputs = buildSliders($('ibColorSliders'), COLOR_SLIDERS, (k) => settings[k], (k, v) => {
     settings[k] = v;
-    if (k === 'alpha') { settings.preset = ''; syncPreset(); }
+    if (k !== 'sourceView' && k !== 'jitter') { settings.preset = ''; syncPreset(); }
     if (k === 'sourceView') sourceCanvas.style.opacity = v;
     saveSettings();
 });
@@ -646,9 +712,17 @@ const syncPreset = bindOpts('optPreset', () => settings.preset, (v) => {
     Object.assign(settings, PRESETS[v]);
     settings.preset = v;
     Object.values(brushInputs).forEach((i) => i.sync());
-    colorInputs.alpha.sync();
+    Object.values(colorInputs).forEach((i) => i.sync());
+    syncNib();
     makeBristles();
     resetBristles();
+    saveSettings();
+});
+
+const syncNib = bindOpts('optNib', () => settings.nib, (v) => {
+    settings.nib = v;
+    settings.preset = '';
+    syncPreset();
     saveSettings();
 });
 
@@ -842,8 +916,8 @@ document.addEventListener('keydown', (e) => {
     else if (k === 'n') addLayer();
     else if (k === '[' || k === ']') {
         const f = k === ']' ? 1.15 : 1 / 1.15;
-        settings.maxWidth = Math.min(60, Math.max(0.1, settings.maxWidth * f));
-        settings.minWidth = Math.min(10, Math.max(0.05, settings.minWidth * f));
+        settings.maxWidth = Math.min(400, Math.max(0.1, settings.maxWidth * f));
+        settings.minWidth = Math.min(40, Math.max(0, settings.minWidth * f));
         brushInputs.maxWidth.sync(); brushInputs.minWidth.sync();
         saveSettings();
     }
@@ -865,7 +939,7 @@ function updateExportNote() {
     const p = exportPlan();
     const parts = p.files > 1 ? `${p.files} SVG files, stacked in order, zipped` : 'one SVG file';
     $('ibExportNote').textContent =
-        `${p.total.toLocaleString()} curves · ${p.w.toLocaleString()} × ${p.h.toLocaleString()} px · ${parts}.` +
+        `${p.total.toLocaleString()} shapes · ${p.w.toLocaleString()} × ${p.h.toLocaleString()} px · ${parts}.` +
         (p.files > 1 && layers.some((l) => l.visible && l.blend !== 'normal') ? ' Blend modes only mix within a file.' : '');
 }
 ['ibScale', 'ibPerFile'].forEach((id) => $(id).addEventListener('change', updateExportNote));
@@ -917,11 +991,17 @@ async function exportSVG() {
                 if (openLayer) parts.push('</g>\n');
                 const blend = l.blend !== 'normal' ? ` style="mix-blend-mode:${l.blend}"` : '';
                 const op = l.opacity < 1 ? ` opacity="${n2(l.opacity)}"` : '';
-                parts.push(`<g fill="none"${op}${blend}>\n`);
+                parts.push(`<g${op}${blend}>\n`);
                 openLayer = l;
             }
             const o = i * STRIDE;
-            parts.push(`<path d="M${n2(d[o])} ${n2(d[o + 1])}Q${n2(d[o + 2])} ${n2(d[o + 3])} ${n2(d[o + 4])} ${n2(d[o + 5])}" stroke="#${hex2(d[o + 7])}${hex2(d[o + 8])}${hex2(d[o + 9])}" stroke-opacity="${n3(d[o + 10])}" stroke-width="${n3(d[o + 6] * weight)}"/>\n`);
+            const L = `M${n2(d[o])} ${n2(d[o + 1])}Q${n2(d[o + 2])} ${n2(d[o + 3])} ${n2(d[o + 4])} ${n2(d[o + 5])}`;
+            if (d[o + 15] > 0) {
+                parts.push(`<path d="${L}L${n2(d[o + 10])} ${n2(d[o + 11])}Q${n2(d[o + 8])} ${n2(d[o + 9])} ${n2(d[o + 6])} ${n2(d[o + 7])}Z" fill="#${hex2(d[o + 12])}${hex2(d[o + 13])}${hex2(d[o + 14])}" fill-opacity="${n3(d[o + 15])}"/>\n`);
+            }
+            if (d[o + 19] > 0) {
+                parts.push(`<path d="${L}M${n2(d[o + 6])} ${n2(d[o + 7])}Q${n2(d[o + 8])} ${n2(d[o + 9])} ${n2(d[o + 10])} ${n2(d[o + 11])}" fill="none" stroke="#${hex2(d[o + 16])}${hex2(d[o + 17])}${hex2(d[o + 18])}" stroke-opacity="${n3(d[o + 19])}" stroke-width="${n3(d[o + 20] * weight)}"/>\n`);
+            }
             inFile++;
             if (parts.length >= 4000) {
                 flush();
@@ -1111,7 +1191,7 @@ function sourceDataURL() {
 function saveProject() {
     const proj = {
         app: 'radical-inertia-brush',
-        version: 1,
+        version: 2,
         doc: { w: doc.w, h: doc.h },
         paper: settings.paper,
         active,
@@ -1128,6 +1208,7 @@ async function openProject(file) {
     try {
         const proj = JSON.parse(await file.text());
         if (proj.app !== 'radical-inertia-brush') throw new Error('That file is not an Inertia Brush project.');
+        if (proj.version !== 2) throw new Error('That project was saved by an older version of the brush, which drew lines rather than shapes.');
         if (brush.painting) endStroke();
         doc.w = proj.doc.w; doc.h = proj.doc.h;
         settings.paper = proj.paper || '#ffffff';
