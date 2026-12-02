@@ -310,3 +310,8 @@ body {
     #ibActions { flex-wrap: wrap; }
     #ibControls { border-left: none; border-top: 1px solid var(--line); padding: 24px 16px 48px; overflow-y: visible; }
 }
+
+#ibStatus { align-self: center; font-size: 11px; letter-spacing: 0.04em; min-height: 0; }
+#ibStatus:empty { display: none; }
+.mini[data-armed] { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+#ibLayerList li .name[contenteditable] { outline: 1px solid var(--ink); padding: 0 4px; cursor: text; }

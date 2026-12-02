@@ -702,8 +702,14 @@ function renderLayerList() {
         name.textContent = l.name;
         name.title = 'Double-click to rename';
         name.addEventListener('dblclick', () => {
-            const n = prompt('Layer name', l.name);
-            if (n) { l.name = n.trim() || l.name; renderLayerList(); }
+            name.contentEditable = 'plaintext-only';
+            name.focus();
+            document.getSelection().selectAllChildren(name);
+            const done = () => { l.name = name.textContent.trim() || l.name; renderLayerList(); };
+            name.addEventListener('blur', done, { once: true });
+            name.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); name.blur(); }
+            });
         });
         const count = document.createElement('span');
         count.className = 'count';
@@ -730,19 +736,42 @@ function syncLayerControls() {
 $('ibLayerAdd').addEventListener('click', () => addLayer());
 $('ibLayerUp').addEventListener('click', () => moveLayer(1));
 $('ibLayerDown').addEventListener('click', () => moveLayer(-1));
-$('ibLayerClear').addEventListener('click', () => {
+// Pop-up dialogs are blocked in some embeds, so risky buttons ask for a second click.
+function armed(btn, test, fn) {
+    const label = btn.textContent;
+    let timer = 0;
+    btn.addEventListener('click', () => {
+        if (!test()) return fn();
+        if (btn.dataset.armed) {
+            clearTimeout(timer);
+            delete btn.dataset.armed;
+            btn.textContent = label;
+            return fn();
+        }
+        btn.dataset.armed = '1';
+        btn.textContent = 'Click again';
+        timer = setTimeout(() => { delete btn.dataset.armed; btn.textContent = label; }, 2500);
+    });
+}
+
+function notify(msg) {
+    const el = $('ibStatus');
+    el.textContent = msg;
+    clearTimeout(notify.t);
+    notify.t = setTimeout(() => { el.textContent = ''; }, 6000);
+}
+
+armed($('ibLayerClear'), () => layers[active]?.segs.count > 0, () => {
     const l = layers[active];
     if (!l || !l.segs.count) return;
-    if (!confirm(`Clear "${l.name}"? This can't be undone.`)) return;
     l.segs = new SegBuffer();
     dropHistory(l);
     redrawLayer(l);
     afterEdit();
 });
-$('ibLayerDel').addEventListener('click', () => {
+armed($('ibLayerDel'), () => layers[active]?.segs.count > 0, () => {
     const l = layers[active];
     if (!l) return;
-    if (l.segs.count && !confirm(`Delete "${l.name}"? This can't be undone.`)) return;
     if (layers.length === 1) { l.segs = new SegBuffer(); redrawLayer(l); }
     else { layers.splice(active, 1); active = Math.max(0, active - 1); mountLayers(); }
     dropHistory(l);
@@ -849,7 +878,7 @@ const hex2 = (v) => (v | 0).toString(16).padStart(2, '0');
 
 async function exportSVG() {
     const p = exportPlan();
-    if (!p.total) return alert('Nothing painted yet.');
+    if (!p.total) return notify('Nothing painted yet.');
     const btn = $('ibSvg');
     btn.disabled = true;
     const enc = new TextEncoder();
@@ -910,7 +939,7 @@ async function exportSVG() {
 
 async function exportPNG() {
     const p = exportPlan();
-    if (!p.total) return alert('Nothing painted yet.');
+    if (!p.total) return notify('Nothing painted yet.');
     // Canvases top out around 16k on a side and ~250M pixels in most browsers.
     let scale = p.scale;
     scale = Math.min(scale, 16384 / Math.max(doc.w, doc.h), Math.sqrt(200e6 / (doc.w * doc.h)));
@@ -942,7 +971,7 @@ async function exportPNG() {
         download(blob, `inertia-${timestamp()}-${w}x${h}.png`);
         c.width = c.height = 1;
     } catch (err) {
-        alert(err.message || String(err));
+        notify(err.message || String(err));
     }
     btn.textContent = 'Export PNG';
     btn.disabled = false;
@@ -959,7 +988,21 @@ function timestamp() {
     return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
 }
 
-function download(blob, name) {
+// Inside a claude.ai artifact, files go out through the downloads capability;
+// anywhere else, through an ordinary link.
+let downloadsCap = null;
+function downloads() {
+    if (!downloadsCap) downloadsCap = window.claude?.use ? Promise.resolve(window.claude.use('downloads')).catch(() => null) : null;
+    return downloadsCap;
+}
+
+async function download(blob, name) {
+    const dl = await downloads();
+    if (dl) {
+        try { await dl.save({ filename: name, data: blob }); }
+        catch (err) { if (err?.code !== 'declined') notify(`Could not save ${name}: ${err?.message || err?.code}`); }
+        return;
+    }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = name;
@@ -1085,7 +1128,6 @@ async function openProject(file) {
     try {
         const proj = JSON.parse(await file.text());
         if (proj.app !== 'radical-inertia-brush') throw new Error('That file is not an Inertia Brush project.');
-        if (totalSegments() && !confirm('Replace the current painting?')) return;
         if (brush.painting) endStroke();
         doc.w = proj.doc.w; doc.h = proj.doc.h;
         settings.paper = proj.paper || '#ffffff';
@@ -1110,12 +1152,12 @@ async function openProject(file) {
         }
         afterEdit();
     } catch (err) {
-        alert(err.message || 'Could not open that project.');
+        notify(err.message || 'Could not open that project.');
     }
 }
 
 $('ibSave').addEventListener('click', saveProject);
-$('ibOpen').addEventListener('click', () => $('ibProjectFile').click());
+armed($('ibOpen'), () => totalSegments() > 0, () => $('ibProjectFile').click());
 $('ibProjectFile').addEventListener('change', (e) => { if (e.target.files[0]) openProject(e.target.files[0]); e.target.value = ''; });
 
 window.addEventListener('beforeunload', (e) => {

@@ -11,7 +11,7 @@
     <title>Inertia Brush — Radical Graphics</title>
     <link rel="icon" href="/favicon.ico">
     <link rel="stylesheet" href="https://use.typekit.net/tok0jjl.css">
-    <link rel="stylesheet" href="brush.css?v=1">
+    <link rel="stylesheet" href="brush.css?v=2">
 </head>
 
 <body>
@@ -42,6 +42,7 @@
                     <button class="dlBtn" id="ibAuto" type="button" title="Let the brush wander (A)" aria-pressed="false">Autopilot</button>
                     <button class="dlBtn" id="ibImage" type="button" title="Choose the image colours are sampled from">Source image</button>
                 </div>
+                <div id="ibStatus" role="status"></div>
                 <div id="ibHint">Drag to paint &middot; A autopilot &middot; [ ] width &middot; H hide source &middot; N new layer</div>
                 <input type="file" id="ibImageFile" accept="image/*" hidden>
                 <input type="file" id="ibProjectFile" accept=".json,application/json" hidden>
@@ -142,6 +143,6 @@
         </div>
     </main>
 
-    <script type="module" src="brush.js?v=1"></script>
+    <script type="module" src="brush.js?v=2"></script>
 </body>
 </html>
