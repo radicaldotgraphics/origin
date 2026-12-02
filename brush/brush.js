@@ -843,6 +843,20 @@ armed($('ibLayerClear'), () => layers[active]?.segs.count > 0, () => {
     redrawLayer(l);
     afterEdit();
 });
+// Reset: a blank painting with one empty layer. Brush settings, paper and
+// source image stay as they are.
+armed($('ibReset'), () => layers.length > 1 || layers.some((l) => l.segs.count > 0), () => {
+    if (auto.on) toggleAuto();
+    if (brush.painting) endStroke();
+    layerSeq = 0;
+    layers = [makeLayer()];
+    active = 0;
+    mountLayers();
+    undoStack.length = 0;
+    redoStack.length = 0;
+    afterEdit();
+});
+
 armed($('ibLayerDel'), () => layers[active]?.segs.count > 0, () => {
     const l = layers[active];
     if (!l) return;

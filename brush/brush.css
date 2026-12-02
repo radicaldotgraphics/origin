@@ -313,5 +313,6 @@ body {
 
 #ibStatus { align-self: center; font-size: 11px; letter-spacing: 0.04em; min-height: 0; }
 #ibStatus:empty { display: none; }
-.mini[data-armed] { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+.mini[data-armed],
+.dlBtn[data-armed] { border-color: var(--ink); background: var(--ink); color: var(--paper); }
 #ibLayerList li .name[contenteditable] { outline: 1px solid var(--ink); padding: 0 4px; cursor: text; }
