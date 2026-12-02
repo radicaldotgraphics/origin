@@ -559,6 +559,20 @@ select.field {
 }
 #lfFonts .opt.moreFonts:hover { background: var(--ink); color: var(--paper); }
 
-/* Show / hide details. */
-.opt.pill.toggle { margin-bottom: 16px; }
-.opt.pill.toggle[aria-pressed="false"] { background: transparent; border: 1px solid var(--ink); }
+/* Show / hide details: an eye beside the section name. */
+.groupHead .eye {
+    margin: 0 14px 0 auto;
+    width: 32px;
+    height: 32px;
+    padding: 4px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+.groupHead .eye:hover { background: #e4e4e4; }
+.groupHead .eye svg { width: 24px; height: 24px; display: block; }
+.groupHead .eye[aria-pressed="true"] .eyeShut,
+.groupHead .eye[aria-pressed="false"] .eyeOpen { display: none; }
+.groupHead .eye[aria-pressed="false"] { opacity: 0.5; }

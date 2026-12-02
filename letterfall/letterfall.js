@@ -7,7 +7,7 @@
 import { Poline, positionFunctions, randomHSLPair, randomHSLTriple } from './vendor/poline.mjs';
 import { convexPieces, hullPieces, piecesArea } from './glyphs.js?v=3';
 import { FONTS, fontUrl, previewCssUrl } from './fonts.js?v=1';
-import { PRESETS } from './presets.js?v=2';
+import { PRESETS } from './presets.js?v=3';
 import * as RAPIER from './vendor/rapier2d.mjs';
 
 const physicsReady = RAPIER.init();
@@ -927,7 +927,6 @@ function detailPaths_() {
     });
 }
 
-const showDetails = () => phase !== 'composed';
 
 /* ── drawing ───────────────────────────────────────────────────────── */
 
@@ -985,7 +984,7 @@ function paint(c, k) {
         c.restore();
     }
 
-    if (showDetails()) {
+    {
         c.fillStyle = colors.detail;
         for (const p of detailPaths_()) {
             c.save();
@@ -1122,7 +1121,7 @@ function exportSvg() {
         out.push('</g>');
     }
     out.push('</g>');
-    if (showDetails()) {
+    if (detailLayout().length) {
         out.push(`<g id="details" fill="${colors.detail}">`);
         for (const p of detailPaths_()) {
             out.push(`<path id="line${p.i + 1}" transform="translate(${n2(p.x)} ${n2(p.y)})" d="${p.d}"/>`);
@@ -1254,11 +1253,14 @@ el.detFont.addEventListener('change', async () => {
 wireOptions('optDetSize', 'detailScale', draw);
 
 function syncShowDet() {
+    const label = state.showDetails ? 'Hide details' : 'Show details';
     el.showDet.setAttribute('aria-pressed', String(state.showDetails));
-    el.showDet.textContent = state.showDetails ? 'Hide details' : 'Show details';
+    el.showDet.setAttribute('aria-label', label);
+    el.showDet.title = label;
 }
 syncShowDet();
-el.showDet.addEventListener('click', () => {
+el.showDet.addEventListener('click', (e) => {
+    e.preventDefault(); // inside the summary: don't fold the section
     state.showDetails = !state.showDetails;
     syncShowDet();
     saveSettings();

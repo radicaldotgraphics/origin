@@ -11,7 +11,7 @@
     <title>Letterfall — Radical Graphics</title>
     <link rel="icon" href="/favicon.ico">
     <link rel="stylesheet" href="https://use.typekit.net/tok0jjl.css">
-    <link rel="stylesheet" href="letterfall.css?v=3">
+    <link rel="stylesheet" href="letterfall.css?v=4">
 </head>
 
 <body>
@@ -153,8 +153,7 @@
 
                 <!-- ── Details ──────────────────────────────────────── -->
                 <details class="group" data-sec="details">
-                    <summary class="groupHead">Details</summary>
-                    <button class="opt pill toggle" id="lfShowDet" type="button" aria-pressed="true">Hide details</button>
+                    <summary class="groupHead"><span>Details</span><button class="eye" id="lfShowDet" type="button" aria-pressed="true" aria-label="Hide details" title="Hide details"><svg class="eyeOpen" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg><svg class="eyeShut" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4 20L20 4" stroke="currentColor" stroke-width="1.6"/></svg></button></summary>
                     <label class="groupLabel" for="lfLine1">Line 1</label>
                     <input type="text" class="field" id="lfLine1" spellcheck="false" autocomplete="off">
                     <label class="groupLabel" for="lfLine2">Line 2</label>
@@ -192,6 +191,6 @@
 
     <script src="vendor/decomp.min.js"></script>
     <script src="vendor/opentype.min.js"></script>
-    <script type="module" src="letterfall.js?v=4"></script>
+    <script type="module" src="letterfall.js?v=5"></script>
 </body>
 </html>

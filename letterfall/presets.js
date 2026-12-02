@@ -56,6 +56,6 @@ So long lives this, and this gives life to thee.`,
         id: 'birthday',
         name: 'Birthday',
         lines: ['Happy Birthday', 'Mildred J. Hill & Patty Hill', '1893'],
-        text: 'Happy birthday to you\nHappy birthday to you\nHappy birthday, dear friend\nHappy birthday to you',
+        text: 'Happy Birthday',
     },
 ];
