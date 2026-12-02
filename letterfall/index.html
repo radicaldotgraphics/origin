@@ -11,7 +11,7 @@
     <title>Letterfall — Radical Graphics</title>
     <link rel="icon" href="/favicon.ico">
     <link rel="stylesheet" href="https://use.typekit.net/tok0jjl.css">
-    <link rel="stylesheet" href="letterfall.css?v=1">
+    <link rel="stylesheet" href="letterfall.css?v=2">
 </head>
 
 <body>
@@ -34,21 +34,21 @@
                 <div class="actions">
                     <button class="dlBtn primary" id="lfDrop" type="button" title="Drop the letters (D)">Drop</button>
                     <button class="dlBtn" id="lfShake" type="button" title="Shake the pile (S)">Shake</button>
-                    <button class="dlBtn" id="lfReset" type="button" title="Put the words back (R)">Reset</button>
                 </div>
                 <div class="actions">
                     <button class="dlBtn" id="lfShuffle" type="button" title="Shuffle colors (Space)">Shuffle colors</button>
                     <button class="dlBtn" id="lfSvg" type="button" title="Download vector poster">SVG</button>
                     <button class="dlBtn" id="lfPng" type="button" title="Download high-res PNG">PNG</button>
                 </div>
-                <div id="lfHint">Drag letters and details to place them &middot; D drops &middot; S shakes &middot; R resets &middot; Space shuffles colors</div>
+                <div id="lfHint">Drag letters to nudge them &middot; D drops &middot; S shakes &middot; Space shuffles colors</div>
             </section>
 
             <section id="lfControls">
                 <!-- ── Words ────────────────────────────────────────── -->
-                <div class="group">
-                    <label class="groupLabel" for="lfText">Words</label>
-                    <textarea id="lfText" rows="6" spellcheck="false" placeholder="Type or paste lyrics…"></textarea>
+                <details class="group" data-sec="words" open>
+                    <summary class="groupHead">Words</summary>
+                    <div class="optRow small" id="lfPresets" role="radiogroup" aria-label="Preset texts"></div>
+                    <textarea id="lfText" rows="6" spellcheck="false" placeholder="Type or paste lyrics…" aria-label="Words"></textarea>
                     <div class="note" id="lfTextNote"></div>
                     <label class="check">
                         <input type="checkbox" id="lfUpper">
@@ -60,20 +60,21 @@
                         <button class="opt pill" data-val="letters" role="radio">Letters</button>
                         <button class="opt pill" data-val="words" role="radio">Words</button>
                     </div>
-                </div>
+                </details>
 
                 <!-- ── Type ─────────────────────────────────────────── -->
-                <div class="group">
-                    <span class="groupLabel">Font</span>
+                <details class="group" data-sec="type" open>
+                    <summary class="groupHead">Font</summary>
                     <div class="optRow" id="lfFonts" role="radiogroup" aria-label="Font"></div>
-                    <label class="fileBtn">
-                        <input type="file" id="lfUpload" accept=".ttf,.otf,.woff,font/ttf,font/otf,font/woff">
-                        <span>Upload a font</span>
-                    </label>
-                    <div class="note">TTF, OTF or WOFF. Uploaded fonts stay on this device and aren't saved.</div>
 
-                    <span class="groupLabel">Size <output id="lfSizeOut"></output></span>
-                    <input type="range" class="range" id="lfSize" min="40" max="200" step="5" aria-label="Text size">
+                    <span class="groupLabel">Size</span>
+                    <div class="optRow" id="optSize" role="radiogroup" aria-label="Text size">
+                        <button class="opt pill size" data-val="xs" role="radio">XS</button>
+                        <button class="opt pill size" data-val="s" role="radio">S</button>
+                        <button class="opt pill size" data-val="m" role="radio">M</button>
+                        <button class="opt pill size" data-val="l" role="radio">L</button>
+                        <button class="opt pill size" data-val="xl" role="radio">XL</button>
+                    </div>
 
                     <span class="groupLabel">Align</span>
                     <div class="optRow" id="optAlign" role="radiogroup" aria-label="Align">
@@ -87,10 +88,11 @@
                             <svg viewBox="0 0 24 24"><path d="M4 6h16M10 10h10M4 14h16M10 18h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
                         </button>
                     </div>
-                </div>
+                </details>
 
                 <!-- ── Fall ─────────────────────────────────────────── -->
-                <div class="group">
+                <details class="group" data-sec="fall" open>
+                    <summary class="groupHead">Fall</summary>
                     <span class="groupLabel">Release</span>
                     <div class="optRow" id="optRelease" role="radiogroup" aria-label="Release">
                         <button class="opt pill" data-val="together" role="radio">Together</button>
@@ -116,26 +118,11 @@
                         <input type="checkbox" id="lfAuto">
                         <span>Drop as soon as the words change</span>
                     </label>
-                </div>
-
-                <!-- ── Poster ───────────────────────────────────────── -->
-                <div class="group">
-                    <span class="groupLabel">Format</span>
-                    <div class="optRow" id="optFormat" role="radiogroup" aria-label="Format">
-                        <button class="opt pill" data-val="2:3" role="radio" title="18×24, 24×36">2:3</button>
-                        <button class="opt pill" data-val="A" role="radio" title="A4, A3, A2…">A</button>
-                        <button class="opt pill" data-val="4:5" role="radio">4:5</button>
-                        <button class="opt pill" data-val="1:1" role="radio">1:1</button>
-                        <button class="opt pill" data-val="9:16" role="radio">9:16</button>
-                    </div>
-                    <label class="check">
-                        <input type="checkbox" id="lfBleed">
-                        <span>Pile runs to the edges</span>
-                    </label>
-                </div>
+                </details>
 
                 <!-- ── Color ────────────────────────────────────────── -->
-                <div class="group">
+                <details class="group" data-sec="color" open>
+                    <summary class="groupHead">Color</summary>
                     <span class="groupLabel">Anchor colors</span>
                     <div class="anchorRow">
                         <div id="lfAnchors" class="swatches" role="group" aria-label="Anchor colors"></div>
@@ -153,15 +140,6 @@
                     <span class="groupLabel">Hue shift <output id="lfHueOut"></output></span>
                     <input type="range" class="range" id="lfHue" min="0" max="359" step="1" aria-label="Hue shift">
 
-                    <span class="groupLabel">Curve</span>
-                    <div class="optRow" id="optCurve" role="radiogroup" aria-label="Curve">
-                        <button class="opt pill" data-val="linearPosition" role="radio">Linear</button>
-                        <button class="opt pill" data-val="sinusoidalPosition" role="radio">Sine</button>
-                        <button class="opt pill" data-val="quadraticPosition" role="radio">Quad</button>
-                        <button class="opt pill" data-val="arcPosition" role="radio">Arc</button>
-                        <button class="opt pill" data-val="exponentialPosition" role="radio">Expo</button>
-                    </div>
-
                     <span class="groupLabel">Color by</span>
                     <div class="optRow" id="optColorBy" role="radiogroup" aria-label="Color by">
                         <button class="opt pill" data-val="letter" role="radio">Letter</button>
@@ -177,35 +155,50 @@
                         <button class="opt pill" data-val="dark" role="radio">Dark</button>
                         <button class="opt pill" data-val="palette" role="radio">Palette</button>
                     </div>
-                </div>
+                </details>
 
                 <!-- ── Details ──────────────────────────────────────── -->
-                <div class="group">
-                    <label class="groupLabel" for="lfDetTitle">Title</label>
-                    <input type="text" class="field" id="lfDetTitle" spellcheck="false" autocomplete="off">
-                    <label class="groupLabel" for="lfDetDate">Date</label>
-                    <input type="text" class="field" id="lfDetDate" spellcheck="false" autocomplete="off">
-                    <label class="groupLabel" for="lfDetNote">Note</label>
-                    <input type="text" class="field" id="lfDetNote" spellcheck="false" autocomplete="off">
-                    <div class="note">Details appear once the letters fall. Drag them on the poster to place them.</div>
+                <details class="group" data-sec="details">
+                    <summary class="groupHead">Details</summary>
+                    <label class="groupLabel" for="lfLine1">Line 1</label>
+                    <input type="text" class="field" id="lfLine1" spellcheck="false" autocomplete="off">
+                    <label class="groupLabel" for="lfLine2">Line 2</label>
+                    <input type="text" class="field" id="lfLine2" spellcheck="false" autocomplete="off">
+                    <label class="groupLabel" for="lfLine3">Line 3</label>
+                    <input type="text" class="field" id="lfLine3" spellcheck="false" autocomplete="off">
+                    <div class="note">Set top left once the letters fall.</div>
 
                     <label class="groupLabel" for="lfDetFont">Detail font</label>
                     <select class="field" id="lfDetFont"></select>
 
-                    <span class="groupLabel">Detail size <output id="lfDetSizeOut"></output></span>
-                    <input type="range" class="range" id="lfDetSize" min="50" max="200" step="5" aria-label="Detail size">
-
-                    <label class="check">
-                        <input type="checkbox" id="lfSolid">
-                        <span>Letters land on the details</span>
-                    </label>
-                </div>
+                    <span class="groupLabel">Detail size</span>
+                    <div class="optRow" id="optDetSize" role="radiogroup" aria-label="Detail size">
+                        <button class="opt pill size" data-val="xs" role="radio">XS</button>
+                        <button class="opt pill size" data-val="s" role="radio">S</button>
+                        <button class="opt pill size" data-val="m" role="radio">M</button>
+                        <button class="opt pill size" data-val="l" role="radio">L</button>
+                        <button class="opt pill size" data-val="xl" role="radio">XL</button>
+                    </div>
+                </details>
             </section>
         </div>
     </main>
 
+    <dialog id="lfUploadDlg" aria-labelledby="lfUploadTitle">
+        <form method="dialog" class="dlgBody">
+            <h2 id="lfUploadTitle">Upload a font</h2>
+            <p class="note">TTF, OTF or WOFF. Uploaded fonts stay on this device and aren't saved.</p>
+            <label class="fileBtn">
+                <input type="file" id="lfUpload" accept=".ttf,.otf,.woff,font/ttf,font/otf,font/woff">
+                <span>Choose a font file</span>
+            </label>
+            <p class="note" id="lfUploadNote"></p>
+            <button class="dlBtn" value="close" type="submit">Close</button>
+        </form>
+    </dialog>
+
     <script src="vendor/decomp.min.js"></script>
     <script src="vendor/opentype.min.js"></script>
-    <script type="module" src="letterfall.js?v=2"></script>
+    <script type="module" src="letterfall.js?v=3"></script>
 </body>
 </html>

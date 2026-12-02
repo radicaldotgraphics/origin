@@ -7,6 +7,7 @@
 import { Poline, positionFunctions, randomHSLPair, randomHSLTriple } from './vendor/poline.mjs';
 import { convexPieces, hullPieces, piecesArea } from './glyphs.js?v=3';
 import { FONTS, fontUrl, previewCssUrl } from './fonts.js?v=1';
+import { PRESETS } from './presets.js?v=1';
 import * as RAPIER from './vendor/rapier2d.mjs';
 
 const physicsReady = RAPIER.init();
@@ -15,53 +16,56 @@ const opentype = globalThis.opentype;
 /* ── constants ─────────────────────────────────────────────────────── */
 
 const STORE_KEY = 'lf-settings';
-const W = 1000;                 // poster width in poster units; height follows the format
+const W = 1000;                 // poster width in poster units
+const H_POSTER = Math.round(W * 16 / 9); // 9:16
 const STEP = 1 / 60;
 const GRAVITY = 2200;           // poster units / s²
 // Share of the area inside the margins the settled pile should cover.
 const FILL = 0.9;
-// Collision area of the letters ÷ area of the pile they settle into, measured
-// from drops: loose letters pack tighter than whole words.
-const PACK = { letters: 0.5, words: 0.4 };
+// Collision area of the letters ÷ area of the pile they settle into, fitted
+// to test drops. Up to a few hundred letters a pile settles fairly tight;
+// thousands are let go in batches and freeze as they land, so the pile stays
+// looser. Whole words pack looser when few, tighter when many.
+function pack(n) {
+    const l = Math.log10(Math.max(1, n));
+    if (state.split === 'words') return l <= 3.3 ? clamp(0.5 + 0.18 * (l - 1.95), 0.45, 0.75) : clamp(0.74 - 0.33 * (l - 3.3), 0.45, 0.75);
+    return l <= 2.6 ? 0.72 : clamp(0.72 - 0.4 * (l - 2.6), 0.4, 0.72);
+}
 // Beyond this many letters each one collides as a single convex hull.
 const HULL_ONLY = 1500;
 // Most letters moving at once. Long texts are let go as earlier ones come to
 // rest and freeze, so a pile of thousands builds up like sand instead of
 // stalling the page.
 const LIVE_CAP = 1200;
-const FORMATS = { '2:3': 1.5, A: Math.SQRT2, '4:5': 1.25, '1:1': 1, '9:16': 16 / 9 };
 const BOUNCE = { none: 0, some: 0.22, lots: 0.5 };
 const FRICTION = { slick: 0.12, normal: 0.5, grippy: 0.95 };
-const DETAIL_BASE = { title: 64, date: 22, note: 22 };
+// Detail lines, top to bottom: title, author, date.
+const DETAIL_BASE = [64, 24, 24];
+const SIZES = { xs: 0.6, s: 0.8, m: 1, l: 1.25, xl: 1.55 };
+const DETAIL_SIZES = { xs: 0.6, s: 0.8, m: 1, l: 1.3, xl: 1.7 };
 
-const today = new Date();
 const defaults = {
-    text: 'Row, row, row your boat\nGently down the stream\nMerrily, merrily, merrily, merrily\nLife is but a dream',
+    text: PRESETS[0].text,
+    preset: PRESETS[0].id,   // or 'last' for the person's own words
+    lastInput: '',
     upper: true,
     split: 'letters',
     font: 'anton',
-    size: 100,
+    size: 'm',
     align: 'left',
     release: 'cascade',
     bounce: 'some',
     friction: 'normal',
     auto: true,
-    format: '2:3',
-    bleed: false,
     anchors: [[18, 0.85, 0.55], [48, 0.95, 0.62], [205, 0.7, 0.32]],
     steps: 3,
     hue: 0,
-    curve: 'sinusoidalPosition',
     colorBy: 'letter',
     bg: 'light',
-    details: {
-        title: { text: 'Row Your Boat', x: 60, y: 60, anchor: 'left' },
-        date: { text: today.toLocaleDateString(undefined, { day: '2-digit', month: '2-digit', year: 'numeric' }), x: 940, y: 66, anchor: 'right' },
-        note: { text: 'Traditional', x: 60, y: 140, anchor: 'left' },
-    },
+    lines: [...PRESETS[0].lines],
     detailFont: 'space-grotesk',
-    detailSize: 100,
-    solid: false,
+    detailSize: 'm',
+    open: { words: true, type: true, fall: true, color: true, details: false },
 };
 
 const state = mergeSettings(defaults, loadSettings());
@@ -78,10 +82,10 @@ const el = {
     upper: $('lfUpper'),
     fonts: $('lfFonts'),
     upload: $('lfUpload'),
-    size: $('lfSize'),
-    sizeOut: $('lfSizeOut'),
+    presets: $('lfPresets'),
+    uploadDlg: $('lfUploadDlg'),
+    uploadNote: $('lfUploadNote'),
     auto: $('lfAuto'),
-    bleed: $('lfBleed'),
     anchors: $('lfAnchors'),
     anchorAdd: $('lfAnchorAdd'),
     anchorDel: $('lfAnchorDel'),
@@ -90,16 +94,10 @@ const el = {
     stepsOut: $('lfStepsOut'),
     hue: $('lfHue'),
     hueOut: $('lfHueOut'),
-    detTitle: $('lfDetTitle'),
-    detDate: $('lfDetDate'),
-    detNote: $('lfDetNote'),
+    lines: [$('lfLine1'), $('lfLine2'), $('lfLine3')],
     detFont: $('lfDetFont'),
-    detSize: $('lfDetSize'),
-    detSizeOut: $('lfDetSizeOut'),
-    solid: $('lfSolid'),
     drop: $('lfDrop'),
     shake: $('lfShake'),
-    reset: $('lfReset'),
     shuffle: $('lfShuffle'),
     svg: $('lfSvg'),
     png: $('lfPng'),
@@ -120,20 +118,20 @@ function mergeSettings(base, saved) {
     const out = structuredClone(base);
     for (const k of Object.keys(base)) {
         if (!(k in saved)) continue;
-        if (k === 'details') {
-            for (const d of Object.keys(base.details)) {
-                if (saved.details && saved.details[d]) out.details[d] = { ...base.details[d], ...saved.details[d] };
-            }
+        if (k === 'open') {
+            if (saved.open && typeof saved.open === 'object') Object.assign(out.open, saved.open);
         } else if (typeof saved[k] === typeof base[k]) {
             out[k] = saved[k];
         }
     }
     if (!Array.isArray(out.anchors) || out.anchors.length < 2) out.anchors = structuredClone(base.anchors);
-    if (!FORMATS[out.format]) out.format = base.format;
+    if (!SIZES[out.size]) out.size = base.size;
+    if (!DETAIL_SIZES[out.detailSize]) out.detailSize = base.detailSize;
+    if (!Array.isArray(out.lines) || out.lines.length !== 3) out.lines = [...base.lines];
     return out;
 }
 
-const posterH = () => Math.round(W * FORMATS[state.format]);
+const posterH = () => H_POSTER;
 const margin = () => Math.round(W * 0.06);
 
 /* ── fonts ─────────────────────────────────────────────────────────── */
@@ -176,6 +174,18 @@ function buildFontPicker() {
         b.style.fontWeight = f.w;
         el.fonts.append(b);
     }
+    // Last in the list: "+" opens the upload dialog.
+    const add = document.createElement('button');
+    add.type = 'button';
+    add.className = 'opt pill addFont';
+    add.textContent = '+';
+    add.title = 'Upload a font';
+    add.setAttribute('aria-label', 'Upload a font');
+    add.addEventListener('click', () => {
+        el.uploadNote.textContent = '';
+        el.uploadDlg.showModal();
+    });
+    el.fonts.append(add);
     syncFontPicker();
 
     const cur = state.detailFont;
@@ -187,12 +197,12 @@ function buildFontPicker() {
 }
 
 function syncFontPicker() {
-    for (const b of el.fonts.children) b.setAttribute('aria-checked', String(b.dataset.val === state.font));
+    for (const b of el.fonts.children) if (b.dataset.val) b.setAttribute('aria-checked', String(b.dataset.val === state.font));
 }
 
 el.fonts.addEventListener('click', (e) => {
     const b = e.target.closest('.opt');
-    if (!b) return;
+    if (!b || !b.dataset.val) return;
     state.font = b.dataset.val;
     syncFontPicker();
     saveSettings();
@@ -214,9 +224,10 @@ el.upload.addEventListener('change', async () => {
         userFont = { name, font };
         state.font = 'user';
         buildFontPicker();
+        el.uploadDlg.close();
         rebuild();
     } catch (err) {
-        el.textNote.textContent = `Couldn't read that font (${err.message}). Try a TTF or OTF.`;
+        el.uploadNote.textContent = `Couldn't read that font (${err.message}). Try a TTF or OTF.`;
     }
     el.upload.value = '';
 });
@@ -279,7 +290,7 @@ function computeColors() {
     const p = new Poline({
         anchorColors: state.anchors.map((a) => [...a]),
         numPoints: state.steps,
-        positionFunction: positionFunctions[state.curve] || positionFunctions.linearPosition,
+        positionFunction: positionFunctions.linearPosition,
     });
     if (state.hue) p.shiftHue(state.hue);
     const hsl = p.colors;
@@ -427,7 +438,9 @@ function breakLong(font, para, size, maxW) {
 function pileArea() {
     const m = margin();
     const inset = state.bleed ? 0 : m;
-    return { w: W - inset * 2, h: posterH() - inset - m };
+    // Leave the details their room at the top.
+    const det = detailsHeight();
+    return { w: W - inset * 2, h: posterH() - inset - m - (det ? det + m * 0.5 : 0) };
 }
 
 const areaCache = new WeakMap(); // font → Map(glyph index → collision area at size 100)
@@ -453,12 +466,13 @@ function autoSize(f) {
     const { w, h } = pileArea();
     const maxW = W - margin() * 2;
     let ink = 0;
+    let count = 0;
     let widest = 0;     // widest unbreakable unit at size 100
     for (const para of words()) {
         for (const word of para) {
             for (const ch of word) {
                 const g = f.charToGlyph(ch);
-                if (g.index !== 0) ink += glyphArea100(f, g);
+                if (g.index !== 0) { ink += glyphArea100(f, g); count++; }
             }
             widest = Math.max(widest, state.split === 'words'
                 ? f.getAdvanceWidth(word, 100, { kerning: true })
@@ -466,7 +480,7 @@ function autoSize(f) {
         }
     }
     if (!ink) return 100;
-    let size = 100 * Math.sqrt((PACK[state.split] * FILL * w * h) / ink);
+    let size = 100 * Math.sqrt((pack(count) * FILL * w * h) / ink);
     // Every unit still has to fit across, and a lone letter shouldn't be taller than half the poster.
     if (widest) size = Math.min(size, (100 * maxW) / widest);
     return clamp(size, 4, h * 0.5 / (f.ascender / f.unitsPerEm));
@@ -475,7 +489,6 @@ function autoSize(f) {
 /* ── scene ─────────────────────────────────────────────────────────── */
 
 let world = null;
-let detailBodies = [];
 let items = [];        // { body, parts: [{ path, d, dx, dy, letter, word, line }], pts, at, line, live }
 let byHandle = new Map(); // rigid-body handle → item
 let totalLetters = 0;
@@ -512,7 +525,6 @@ function makeWorld() {
     wall(w / 2 + T, T / 2, w / 2, H - inset + T / 2);
     wall(T / 2, tall / 2, inset - T / 2, H - inset - tall / 2);
     wall(T / 2, tall / 2, w - inset + T / 2, H - inset - tall / 2);
-    detailBodies = [];
     byHandle = new Map();
 }
 
@@ -560,7 +572,7 @@ function compose() {
     stopLoop();
     const m = margin();
     const maxW = W - m * 2;
-    fontSize = autoSize(font) * (state.size / 100);
+    fontSize = autoSize(font) * SIZES[state.size];
     hullOnly = words().flat().join('').length > HULL_ONLY;
     makeWorld();
     phase = 'composed';
@@ -681,7 +693,6 @@ function drop() {
     lastRelease = items.reduce((t, it) => Math.max(t, it.at), 0);
     waiting = items.length;
     moving = 0;
-    makeDetailBodies();
     updateButtons();
     startLoop();
 }
@@ -712,28 +723,6 @@ function shake() {
     simTime = Math.max(simTime, lastRelease);
     updateButtons();
     startLoop();
-}
-
-/** Static boxes under the details, when letters should land on them. */
-function makeDetailBodies() {
-    for (const b of detailBodies) world.removeRigidBody(b);
-    const had = detailBodies.length;
-    detailBodies = [];
-    if (state.solid && phase !== 'composed') {
-        for (const key of Object.keys(DETAIL_BASE)) {
-            const box = detailBox(key);
-            if (!box) continue;
-            const b = world.createRigidBody(RAPIER.RigidBodyDesc.fixed()
-                .setTranslation((box.x + box.w / 2) / ppm, (box.y + box.h / 2) / ppm));
-            world.createCollider(RAPIER.ColliderDesc.cuboid(box.w / 2 / ppm, box.h / 2 / ppm).setFriction(FRICTION[state.friction]), b);
-            detailBodies.push(b);
-        }
-    }
-    // Anything resting on (or under) a moved detail has to notice.
-    if (had || detailBodies.length) {
-        thawAll();
-        for (const it of items) if (it.live) it.body.wakeUp();
-    }
 }
 
 let raf = 0;
@@ -879,43 +868,50 @@ function pull(d) {
 function updateButtons() {
     el.drop.textContent = phase === 'composed' ? 'Drop' : 'Drop again';
     el.shake.disabled = phase === 'composed';
-    el.reset.disabled = phase === 'composed';
 }
 
 /* ── details ───────────────────────────────────────────────────────── */
 
-function detailSize(key) {
-    return DETAIL_BASE[key] * (state.detailSize / 100);
+/** The detail lines stacked top left: each line's size, top and baseline. */
+function detailLayout() {
+    if (!detailFont) return [];
+    const f = detailFont;
+    const k = DETAIL_SIZES[state.detailSize];
+    const out = [];
+    let y = margin();
+    state.lines.forEach((text, i) => {
+        if (!text.trim()) return;
+        const size = DETAIL_BASE[i] * k;
+        const asc = (f.ascender / f.unitsPerEm) * size;
+        const desc = (-f.descender / f.unitsPerEm) * size;
+        if (out.length) y += size * 0.15;
+        out.push({ i, text, size, top: y, baseline: y + asc });
+        y += asc + desc;
+    });
+    return out;
 }
 
-/** Where a detail sits, in poster units, or null if it's empty. */
-function detailBox(key) {
-    const d = state.details[key];
-    if (!d.text.trim() || !detailFont) return null;
-    const size = detailSize(key);
-    const f = detailFont;
-    const w = f.getAdvanceWidth(d.text, size, { kerning: true });
-    const asc = (f.ascender / f.unitsPerEm) * size;
-    const desc = (-f.descender / f.unitsPerEm) * size;
-    const x = d.anchor === 'right' ? d.x - w : d.x;
-    return { x, y: d.y, w, h: asc + desc, baseline: d.y + asc, size };
+function detailsHeight() {
+    const L = detailLayout();
+    if (!L.length) return 0;
+    const last = L[L.length - 1];
+    return last.baseline + (-detailFont.descender / detailFont.unitsPerEm) * last.size - margin();
 }
 
 const detailPaths = new Map(); // cache key → { d, path }
 
-function detailPath(key) {
-    const box = detailBox(key);
-    if (!box) return null;
-    const text = state.details[key].text;
-    const ck = `${key}|${text}|${box.size}|${state.detailFont}|${state.font}`;
-    let p = detailPaths.get(ck);
-    if (!p) {
-        const d = detailFont.getPath(text, 0, 0, box.size, { kerning: true }).toPathData(2);
-        p = { d, path: new Path2D(d) };
-        for (const k of detailPaths.keys()) if (k.startsWith(`${key}|`)) detailPaths.delete(k);
-        detailPaths.set(ck, p);
-    }
-    return { ...p, x: box.x, y: box.baseline };
+function detailPaths_() {
+    return detailLayout().map((l) => {
+        const ck = `${l.i}|${l.text}|${l.size}|${state.detailFont}|${state.font}`;
+        let p = detailPaths.get(ck);
+        if (!p) {
+            const d = detailFont.getPath(l.text, 0, 0, l.size, { kerning: true }).toPathData(2);
+            p = { d, path: new Path2D(d) };
+            for (const key of detailPaths.keys()) if (key.startsWith(`${l.i}|`)) detailPaths.delete(key);
+            detailPaths.set(ck, p);
+        }
+        return { ...p, x: margin(), y: l.baseline, i: l.i };
+    });
 }
 
 const showDetails = () => phase !== 'composed';
@@ -978,9 +974,7 @@ function paint(c, k) {
 
     if (showDetails()) {
         c.fillStyle = colors.detail;
-        for (const key of Object.keys(DETAIL_BASE)) {
-            const p = detailPath(key);
-            if (!p) continue;
+        for (const p of detailPaths_()) {
             c.save();
             c.translate(p.x, p.y);
             c.fill(p.path);
@@ -992,21 +986,11 @@ function paint(c, k) {
 
 /* ── pointer: drag letters and details ─────────────────────────────── */
 
-let drag = null; // { kind: 'body', item, lx, ly, tx, ty } | { kind: 'detail', key, ox, oy }
+let drag = null; // { kind: 'body', item, lx, ly, tx, ty }
 
 function toPoster(e) {
     const r = el.canvas.getBoundingClientRect();
     return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * posterH() };
-}
-
-function hitDetail(pt) {
-    if (!showDetails()) return null;
-    const pad = 8;
-    for (const key of Object.keys(DETAIL_BASE).reverse()) {
-        const b = detailBox(key);
-        if (b && pt.x >= b.x - pad && pt.x <= b.x + b.w + pad && pt.y >= b.y - pad && pt.y <= b.y + b.h + pad) return key;
-    }
-    return null;
 }
 
 const hitCtx = document.createElement('canvas').getContext('2d');
@@ -1039,11 +1023,7 @@ function hitBody(pt) {
 el.canvas.addEventListener('pointerdown', (e) => {
     if (!world) return;
     const pt = toPoster(e);
-    const key = hitDetail(pt);
-    if (key) {
-        const d = state.details[key];
-        drag = { kind: 'detail', key, ox: pt.x - d.x, oy: pt.y - d.y };
-    } else {
+    {
         const hit = hitBody(pt);
         if (!hit) return;
         const { it } = hit;
@@ -1072,27 +1052,17 @@ el.canvas.addEventListener('pointermove', (e) => {
     if (!world) return;
     const pt = toPoster(e);
     if (!drag) {
-        el.canvas.classList.toggle('grab', !!(hitDetail(pt) || hitBody(pt)));
+        el.canvas.classList.toggle('grab', !!hitBody(pt));
         return;
     }
-    if (drag.kind === 'body') {
-        drag.tx = pt.x / ppm;
-        drag.ty = pt.y / ppm;
-    } else {
-        moveDetail(drag.key, pt.x - drag.ox, pt.y - drag.oy);
-        draw();
-    }
+    drag.tx = pt.x / ppm;
+    drag.ty = pt.y / ppm;
 });
 
 function endDrag() {
     if (!drag) return;
-    if (drag.kind === 'body') {
-        quiet = 0;
-        startLoop();
-    } else {
-        saveSettings();
-        if (state.solid) { makeDetailBodies(); phase = 'falling'; quiet = 0; startLoop(); updateButtons(); }
-    }
+    quiet = 0;
+    startLoop();
     drag = null;
     el.canvas.classList.remove('grabbing');
 }
@@ -1100,33 +1070,10 @@ function endDrag() {
 el.canvas.addEventListener('pointerup', endDrag);
 el.canvas.addEventListener('pointercancel', endDrag);
 
-/** Move a detail, snapping to the margins and the centre line. */
-function moveDetail(key, x, y) {
-    const d = state.details[key];
-    const box = detailBox(key);
-    if (!box) return;
-    const m = margin();
-    const H = posterH();
-    const snap = 12;
-    // Work in left-edge terms, then re-anchor to whichever side it's nearer.
-    let left = d.anchor === 'right' ? x - box.w : x;
-    if (Math.abs(left - m) < snap) left = m;
-    if (Math.abs(left + box.w - (W - m)) < snap) left = W - m - box.w;
-    if (Math.abs(left + box.w / 2 - W / 2) < snap) left = W / 2 - box.w / 2;
-    if (Math.abs(y - m) < snap) y = m;
-    if (Math.abs(y + box.h - (H - m)) < snap) y = H - m - box.h;
-    // Never off the poster.
-    left = clamp(left, 0, Math.max(0, W - box.w));
-    y = clamp(y, 0, Math.max(0, H - box.h));
-    d.anchor = left + box.w / 2 > W / 2 ? 'right' : 'left';
-    d.x = d.anchor === 'right' ? left + box.w : left;
-    d.y = y;
-}
-
 /* ── export ────────────────────────────────────────────────────────── */
 
 function fileName(ext) {
-    const base = (state.details.title.text || words().flat().slice(0, 4).join(' ') || 'letterfall')
+    const base = (state.lines[0] || words().flat().slice(0, 4).join(' ') || 'letterfall')
         .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'letterfall';
     return `${base}.${ext}`;
 }
@@ -1164,9 +1111,8 @@ function exportSvg() {
     out.push('</g>');
     if (showDetails()) {
         out.push(`<g id="details" fill="${colors.detail}">`);
-        for (const key of Object.keys(DETAIL_BASE)) {
-            const p = detailPath(key);
-            if (p) out.push(`<path id="${key}" transform="translate(${n2(p.x)} ${n2(p.y)})" d="${p.d}"/>`);
+        for (const p of detailPaths_()) {
+            out.push(`<path id="line${p.i + 1}" transform="translate(${n2(p.x)} ${n2(p.y)})" d="${p.d}"/>`);
         }
         out.push('</g>');
     }
@@ -1238,24 +1184,25 @@ let textTimer = 0;
 el.text.value = state.text;
 el.text.addEventListener('input', () => {
     state.text = el.text.value;
+    // Anything typed is kept as "Last input", whatever preset it started from.
+    state.lastInput = state.text;
+    state.preset = 'last';
+    syncPresets();
     clearTimeout(textTimer);
     textTimer = setTimeout(() => { saveSettings(); rebuild(); }, 350);
 });
 
 wireCheck(el.upper, 'upper', rebuild);
 wireOptions('optSplit', 'split', rebuild);
-wireRange(el.size, el.sizeOut, 'size', (v) => `${v}%`, rebuild, () => {});
+wireOptions('optSize', 'size', rebuild);
 wireOptions('optAlign', 'align', rebuild);
 wireOptions('optRelease', 'release', () => {});
 wireOptions('optBounce', 'bounce', physicsChanged);
 wireOptions('optFriction', 'friction', physicsChanged);
 wireCheck(el.auto, 'auto', () => {});
-wireOptions('optFormat', 'format', () => { clampDetails(); fit(); rebuild(); });
-wireCheck(el.bleed, 'bleed', rebuild);
 
 wireRange(el.steps, el.stepsOut, 'steps', (v) => String(v), () => {}, () => colorsChanged(false));
 wireRange(el.hue, el.hueOut, 'hue', (v) => `${v}°`, () => {}, () => colorsChanged());
-wireOptions('optCurve', 'curve', () => colorsChanged(false));
 wireOptions('optColorBy', 'colorBy', draw);
 wireOptions('optBg', 'bg', () => colorsChanged(false));
 
@@ -1273,56 +1220,81 @@ el.anchorDel.addEventListener('click', () => {
     saveSettings();
 });
 
-for (const [input, key] of [[el.detTitle, 'title'], [el.detDate, 'date'], [el.detNote, 'note']]) {
-    input.value = state.details[key].text;
+el.lines.forEach((input, i) => {
+    input.value = state.lines[i];
     input.addEventListener('input', () => {
-        state.details[key].text = input.value;
+        const wasEmpty = !state.lines[i].trim();
+        state.lines[i] = input.value;
         draw();
+        // A line appearing or going changes the room left for the pile.
+        if (wasEmpty !== !input.value.trim()) { clearTimeout(textTimer); textTimer = setTimeout(rebuild, 500); }
     });
-    input.addEventListener('change', () => {
-        saveSettings();
-        if (state.solid && phase !== 'composed') { makeDetailBodies(); shakeAwake(); }
-    });
-}
+    input.addEventListener('change', saveSettings);
+});
 
-el.detFont.addEventListener('change', async () => {
+el.detFont.addEventListener('change', () => {
     state.detailFont = el.detFont.value;
     saveSettings();
-    try {
-        detailFont = await getFont(state.detailFont === 'same' ? state.font : state.detailFont);
-    } catch { return; }
-    draw();
-    if (state.solid && phase !== 'composed') { makeDetailBodies(); shakeAwake(); }
+    rebuild();
 });
 
-wireRange(el.detSize, el.detSizeOut, 'detailSize', (v) => `${v}%`, () => {
-    if (state.solid && phase !== 'composed') { makeDetailBodies(); shakeAwake(); }
-}, draw);
+// Detail size changes the room the pile gets, so the words are set again.
+wireOptions('optDetSize', 'detailSize', rebuild);
 
-wireCheck(el.solid, 'solid', () => {
-    if (phase !== 'composed') { makeDetailBodies(); shakeAwake(); }
-});
+/* ── presets ───────────────────────────────────────────────────────── */
 
-/** Let the pile react to a change in the details. */
-function shakeAwake() {
-    phase = 'falling';
-    quiet = 0;
-    updateButtons();
-    startLoop();
+function buildPresets() {
+    const list = [...PRESETS.map((p) => ({ id: p.id, name: p.name })), { id: 'last', name: 'Last input' }];
+    el.presets.replaceChildren(...list.map((p) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'opt pill';
+        b.dataset.val = p.id;
+        b.setAttribute('role', 'radio');
+        b.textContent = p.name;
+        return b;
+    }));
+    syncPresets();
 }
 
-/** Keep details on the poster when the format gets shorter. */
-function clampDetails() {
-    const H = posterH();
-    for (const d of Object.values(state.details)) {
-        d.y = clamp(d.y, 0, H - 30);
-        d.x = clamp(d.x, 0, W);
+function syncPresets() {
+    for (const b of el.presets.children) {
+        b.setAttribute('aria-checked', String(b.dataset.val === state.preset));
+        if (b.dataset.val === 'last') b.disabled = !state.lastInput;
     }
+}
+
+el.presets.addEventListener('click', (e) => {
+    const b = e.target.closest('.opt');
+    if (!b) return;
+    if (b.dataset.val === 'last') {
+        state.text = state.lastInput;
+    } else {
+        const p = PRESETS.find((x) => x.id === b.dataset.val);
+        state.text = p.text;
+        state.lines = [...p.lines];
+        el.lines.forEach((input, i) => { input.value = state.lines[i]; });
+    }
+    state.preset = b.dataset.val;
+    el.text.value = state.text;
+    syncPresets();
+    saveSettings();
+    rebuild();
+});
+
+/* ── sections ──────────────────────────────────────────────────────── */
+
+for (const d of document.querySelectorAll('#lfControls details[data-sec]')) {
+    const key = d.dataset.sec;
+    if (key in state.open) d.open = state.open[key];
+    d.addEventListener('toggle', () => {
+        state.open[key] = d.open;
+        saveSettings();
+    });
 }
 
 el.drop.addEventListener('click', drop);
 el.shake.addEventListener('click', shake);
-el.reset.addEventListener('click', () => { clearTimeout(autoDropTimer); compose(); });
 el.shuffle.addEventListener('click', shuffleColors);
 el.svg.addEventListener('click', exportSvg);
 el.png.addEventListener('click', exportPng);
@@ -1334,7 +1306,6 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'Space' && tag !== 'BUTTON') { e.preventDefault(); shuffleColors(); }
     else if (e.key === 'd' || e.key === 'D') drop();
     else if (e.key === 's' || e.key === 'S') shake();
-    else if (e.key === 'r' || e.key === 'R') { clearTimeout(autoDropTimer); compose(); }
 });
 
 new ResizeObserver(fit).observe(el.stage);
@@ -1342,6 +1313,7 @@ new ResizeObserver(fit).observe(el.stage);
 /* ── start ─────────────────────────────────────────────────────────── */
 
 buildFontPicker();
+buildPresets();
 computeColors();
 renderSwatches();
 renderPalette();

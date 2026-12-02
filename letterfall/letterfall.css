@@ -221,9 +221,40 @@ body {
 /* ── Groups ─────────────────────────────────────────────── */
 
 .group {
-    padding: 22px 0;
+    padding: 18px 0;
     border-bottom: 1px solid var(--line);
 }
+
+/* Collapsible sections: the summary is the section's heading. */
+.groupHead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    list-style: none;
+    cursor: pointer;
+    font-family: field-gothic-compact, sans-serif;
+    font-weight: 700;
+    font-size: 18px;
+    letter-spacing: 0.02em;
+    user-select: none;
+}
+
+.groupHead::-webkit-details-marker { display: none; }
+
+.groupHead::after {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    rotate: 45deg;
+    translate: 0 -3px;
+    transition: rotate 0.2s ease-in-out, translate 0.2s ease-in-out;
+}
+
+.group[open] > .groupHead::after { rotate: -135deg; translate: 0 2px; }
+.group[open] > .groupHead { margin-bottom: 16px; }
+.groupHead:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; border-radius: 2px; }
 
 #lfControls .group:last-of-type { border-bottom: none; }
 
@@ -240,6 +271,7 @@ body {
 .groupLabel output { color: var(--ink); letter-spacing: 0.06em; }
 
 .group > * + .groupLabel { margin-top: 20px; }
+.group > .groupHead + .groupLabel { margin-top: 0; }
 
 .note {
     font-size: 11px;
@@ -343,6 +375,41 @@ select.field {
 
 /* Font picker: each name set in its own face. */
 #lfFonts { gap: 8px; }
+
+#lfFonts .opt.addFont {
+    font-family: field-gothic-wide, sans-serif;
+    font-size: 20px;
+    width: 42px;
+    padding: 0;
+    border: 1px dashed var(--ink);
+    background: transparent;
+}
+
+#lfFonts .opt.addFont:hover { background: var(--ink); color: var(--paper); }
+
+/* XS–XL size pills. */
+.opt.pill.size { min-width: 46px; padding: 0 12px; }
+
+/* Preset texts: a row of small pills above the text box. */
+.optRow.small { gap: 6px; margin-bottom: 12px; }
+.optRow.small .opt.pill { height: 32px; min-width: 0; padding: 0 12px; font-size: 11px; }
+
+/* Upload dialog. */
+#lfUploadDlg {
+    border: 1px solid var(--ink);
+    border-radius: 10px;
+    padding: 0;
+    width: min(380px, calc(100vw - 32px));
+    color: var(--ink);
+    background: var(--paper);
+}
+
+#lfUploadDlg::backdrop { background: rgba(0, 0, 0, 0.35); }
+
+.dlgBody { padding: 24px; display: flex; flex-direction: column; gap: 4px; }
+.dlgBody h2 { margin: 0; font-family: field-gothic-compact, sans-serif; font-size: 24px; }
+.dlgBody .fileBtn { align-self: flex-start; }
+.dlgBody .dlBtn { flex: 0 0 auto; margin-top: 14px; }
 
 #lfFonts .opt.pill {
     font-size: 15px;

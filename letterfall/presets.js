@@ -1,0 +1,73 @@
+/* Letterfall — preset texts. All public domain. Each brings its own
+   title / author / date for the three detail lines. */
+
+export const PRESETS = [
+    {
+        id: 'row',
+        name: 'Row, row, row',
+        lines: ['Row, Row, Row Your Boat', 'Traditional', '1852'],
+        text: 'Row, row, row your boat\nGently down the stream\nMerrily, merrily, merrily, merrily\nLife is but a dream',
+    },
+    {
+        id: 'invictus',
+        name: 'Invictus',
+        lines: ['Invictus', 'William Ernest Henley', '1875'],
+        text: `Out of the night that covers me,
+Black as the pit from pole to pole,
+I thank whatever gods may be
+For my unconquerable soul.
+
+In the fell clutch of circumstance
+I have not winced nor cried aloud.
+Under the bludgeonings of chance
+My head is bloody, but unbowed.
+
+Beyond this place of wrath and tears
+Looms but the Horror of the shade,
+And yet the menace of the years
+Finds and shall find me unafraid.
+
+It matters not how strait the gate,
+How charged with punishments the scroll,
+I am the master of my fate,
+I am the captain of my soul.`,
+    },
+    {
+        id: 'sonnet18',
+        name: 'Sonnet 18',
+        lines: ['Sonnet 18', 'William Shakespeare', '1609'],
+        text: `Shall I compare thee to a summer's day?
+Thou art more lovely and more temperate:
+Rough winds do shake the darling buds of May,
+And summer's lease hath all too short a date;
+Sometime too hot the eye of heaven shines,
+And often is his gold complexion dimm'd;
+And every fair from fair sometime declines,
+By chance or nature's changing course untrimm'd;
+But thy eternal summer shall not fade,
+Nor lose possession of that fair thou ow'st;
+Nor shall death brag thou wander'st in his shade,
+When in eternal lines to time thou grow'st:
+So long as men can breathe or eyes can see,
+So long lives this, and this gives life to thee.`,
+    },
+    {
+        id: 'hope',
+        name: 'Hope',
+        lines: ['Hope Is the Thing with Feathers', 'Emily Dickinson', '1861'],
+        text: `"Hope" is the thing with feathers -
+That perches in the soul -
+And sings the tune without the words -
+And never stops - at all -
+
+And sweetest - in the Gale - is heard -
+And sore must be the storm -
+That could abash the little Bird
+That kept so many warm -
+
+I've heard it in the chillest land -
+And on the strangest Sea -
+Yet - never - in Extremity,
+It asked a crumb - of Me.`,
+    },
+];
