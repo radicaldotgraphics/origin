@@ -1,4 +1,4 @@
-// Inertia Brush — radical.graphics/brush
+// Inertia — radical.graphics/inertia
 //
 // A brush of a few ribbons, each a damped spring chasing the pointer. Each step
 // a ribbon lays down one filled shape, bounded by curved edges either side of
@@ -1260,7 +1260,7 @@ function saveProject() {
 async function openProject(file) {
     try {
         const proj = JSON.parse(await file.text());
-        if (proj.app !== 'radical-inertia-brush') throw new Error('That file is not an Inertia Brush project.');
+        if (proj.app !== 'radical-inertia-brush') throw new Error('That file is not an Inertia project.');
         if (proj.version !== 2) throw new Error('That project was saved by an older version of the brush, which drew lines rather than shapes.');
         if (brush.painting) endStroke();
         doc.w = proj.doc.w; doc.h = proj.doc.h;
