@@ -6,7 +6,7 @@
 
 import { Poline, positionFunctions, randomHSLPair, randomHSLTriple } from './vendor/poline.mjs';
 import { convexPieces, hullPieces, piecesArea } from './glyphs.js?v=3';
-import { FONTS, fontUrl, previewCssUrl } from './fonts.js?v=1';
+import { FONTS, fontUrl, previewCssUrl } from './fonts.js?v=2';
 import { PRESETS } from './presets.js?v=3';
 import * as RAPIER from './vendor/rapier2d.mjs';
 
@@ -119,6 +119,9 @@ function mergeSettings(base, saved) {
         }
     }
     if (!Array.isArray(out.anchors) || out.anchors.length < 2) out.anchors = structuredClone(base.anchors);
+    // A font that has left the list (or a saved upload) falls back to the default.
+    if (!FONTS.some((f) => f.id === out.font)) out.font = base.font;
+    if (out.detailFont !== 'same' && !FONTS.some((f) => f.id === out.detailFont)) out.detailFont = base.detailFont;
     if (!SIZES[out.size]) out.size = base.size;
     if (!DETAIL_SIZES[out.detailScale]) out.detailScale = base.detailScale;
     if (!Array.isArray(out.lines) || out.lines.length !== 3) out.lines = [...base.lines];
