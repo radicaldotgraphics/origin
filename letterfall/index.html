@@ -11,7 +11,7 @@
     <title>Letterfall — Radical Graphics</title>
     <link rel="icon" href="/favicon.ico">
     <link rel="stylesheet" href="https://use.typekit.net/tok0jjl.css">
-    <link rel="stylesheet" href="letterfall.css?v=5">
+    <link rel="stylesheet" href="letterfall.css?v=6">
 </head>
 
 <body>
@@ -99,12 +99,14 @@
                 <!-- ── Color ────────────────────────────────────────── -->
                 <details class="group" data-sec="color" open>
                     <summary class="groupHead">Color</summary>
-                    <span class="groupLabel">Palette</span>
-                    <div class="anchorRow">
-                        <div id="lfAnchors" class="dots" role="group" aria-label="Palette: anchor colors and the steps between them"></div>
-                        <button class="opt mini" id="lfAnchorAdd" type="button" aria-label="Add anchor color" title="Add anchor">+</button>
-                        <button class="opt mini" id="lfAnchorDel" type="button" aria-label="Remove anchor color" title="Remove anchor">&minus;</button>
+                    <div class="groupLabel paletteHead">
+                        <span>Palette</span>
+                        <span class="anchorBtns">
+                            <button class="opt mini" id="lfAnchorAdd" type="button" aria-label="Add anchor color" title="Add anchor">+</button>
+                            <button class="opt mini" id="lfAnchorDel" type="button" aria-label="Remove anchor color" title="Remove anchor">&minus;</button>
+                        </span>
                     </div>
+                    <div id="lfAnchors" class="dots" role="group" aria-label="Palette: anchor colors and the steps between them"></div>
 
                     <span class="groupLabel">Hue shift <output id="lfHueOut"></output></span>
                     <input type="range" class="range" id="lfHue" min="0" max="359" step="1" aria-label="Hue shift">
@@ -165,6 +167,6 @@
 
     <script src="vendor/decomp.min.js"></script>
     <script src="vendor/opentype.min.js"></script>
-    <script type="module" src="letterfall.js?v=8"></script>
+    <script type="module" src="letterfall.js?v=9"></script>
 </body>
 </html>

@@ -301,10 +301,10 @@ let colors = { palette: [], bg: '#fff', letters: ['#000'], solid: '#000', detail
 /** Steps between anchors: a few for cycling, more when a sweep or many lines want a smooth run. */
 function steps() {
     const n = state.anchors.length;
-    if (state.colorBy === 'sweep') return 12;
+    if (state.colorBy === 'sweep') return 8;
     // Enough for every line to get its own color, top to bottom.
-    if (state.colorBy === 'line') return Math.min(12, Math.max(3, Math.ceil((lineCount - n) / (n - 1)) + 1));
-    return 3;
+    if (state.colorBy === 'line') return Math.min(8, Math.max(2, Math.ceil((lineCount - n) / (n - 1)) + 1));
+    return 2;
 }
 
 function computeColors() {
@@ -356,19 +356,28 @@ function renderSwatches(force = true) {
     const pal = colors.palette;
     const n = state.anchors.length;
     const per = (pal.length - 1) / (n - 1); // palette entries from one anchor to the next
-    const isAnchor = (i) => Number.isInteger(per) && i % per === 0;
-    if (!force && el.anchors.children.length === pal.length) {
-        pal.forEach((c, i) => { el.anchors.children[i].style.background = c; });
+    // Between anchors the row shows at most SHOW_STEPS evenly picked steps; the palette may hold more.
+    const SHOW_STEPS = 3;
+    const shown = [];
+    if (Number.isInteger(per)) {
+        const k = Math.min(SHOW_STEPS, per - 1);
+        for (let a = 0; a < n; a++) {
+            shown.push({ c: pal[a * per], anchor: a });
+            if (a < n - 1) for (let j = 1; j <= k; j++) shown.push({ c: pal[a * per + Math.round((j * per) / (k + 1))] });
+        }
+    }
+    if (!force && el.anchors.children.length === shown.length) {
+        shown.forEach((d, i) => { el.anchors.children[i].style.background = d.c; });
         return;
     }
     el.anchors.replaceChildren();
-    pal.forEach((c, i) => {
-        if (isAnchor(i)) return el.anchors.append(anchorDot(i / per, c));
-        const d = document.createElement('span');
-        d.className = 'dot step';
-        d.style.background = c;
-        el.anchors.append(d);
-    });
+    for (const d of shown) {
+        if (d.anchor !== undefined) { el.anchors.append(anchorDot(d.anchor, d.c)); continue; }
+        const s = document.createElement('span');
+        s.className = 'dot step';
+        s.style.background = d.c;
+        el.anchors.append(s);
+    }
     // Should the palette ever not line up with the anchors, still offer every anchor.
     if (!Number.isInteger(per)) {
         el.anchors.replaceChildren(...state.anchors.map((a, k) => anchorDot(k, hex(hslToRgb(a[0] + state.hue, a[1], a[2])))));

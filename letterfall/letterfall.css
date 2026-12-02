@@ -475,16 +475,9 @@ select.field {
 
 /* ── Swatches ───────────────────────────────────────────── */
 
-.anchorRow {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-}
-
 /* Palette: big anchor dots (click to edit) with small step dots between. */
 .dots {
-    flex: 1 1 auto;
-    min-width: 0;
+    width: 100%;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -503,8 +496,8 @@ select.field {
 
 .dot.anchor {
     position: relative;
-    width: 26px;
-    height: 26px;
+    width: 30px;
+    height: 30px;
     cursor: pointer;
 }
 
@@ -584,3 +577,8 @@ select.field {
 .groupHead .eye[aria-pressed="true"] .eyeShut,
 .groupHead .eye[aria-pressed="false"] .eyeOpen { display: none; }
 .groupHead .eye[aria-pressed="false"] { opacity: 0.5; }
+
+/* Palette label with the add / remove anchor buttons at its right. */
+.groupLabel.paletteHead { align-items: center; }
+.anchorBtns { display: flex; gap: 6px; }
+.anchorBtns .opt.mini { width: 28px; height: 28px; font-size: 15px; }
