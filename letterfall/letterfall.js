@@ -296,7 +296,7 @@ function contrast(a, b) {
 
 /** Everything the poster needs from the palette, worked out once per change. */
 let lineCount = 1;
-let colors = { palette: [], bg: '#fff', letters: ['#000'], solid: '#000', detail: '#000' };
+let colors = { palette: [], row: [], bg: '#fff', letters: ['#000'], solid: '#000', detail: '#000' };
 
 /** Steps between anchors: a few for cycling, more when a sweep or many lines want a smooth run. */
 function steps() {
@@ -307,15 +307,23 @@ function steps() {
     return 2;
 }
 
-function computeColors() {
+/** The steps the palette row shows between anchors, whatever the poster uses. */
+const SHOW_STEPS = 3;
+
+function polineHex(numPoints) {
     const p = new Poline({
         anchorColors: state.anchors.map((a) => [...a]),
-        numPoints: steps(),
+        numPoints,
         positionFunction: positionFunctions.linearPosition,
     });
     if (state.hue) p.shiftHue(state.hue);
-    const hsl = p.colors;
+    return p.colors;
+}
+
+function computeColors() {
+    const hsl = polineHex(steps());
     const palette = hsl.map(([h, s, l]) => hex(hslToRgb(h, s, l)));
+    const row = polineHex(SHOW_STEPS).map(([h, s, l]) => hex(hslToRgb(h, s, l)));
 
     let bg;
     let letters = palette;
@@ -335,7 +343,7 @@ function computeColors() {
     const best = [...letters].sort((a, b) => contrast(b, bg) - contrast(a, bg))[0];
     const ink = luminance(bg) > 0.4 ? '#111111' : '#f5f5f5';
     const detail = contrast(best, bg) >= 4.5 ? best : ink;
-    colors = { palette, bg, letters, solid: best, detail };
+    colors = { palette, row, bg, letters, solid: best, detail };
 }
 
 function letterColor(part, total) {
@@ -353,19 +361,11 @@ function letterColor(part, total) {
    them are small ones. Rebuilt only when the count changes, so a color picker
    that is open stays open while its anchor is dragged. */
 function renderSwatches(force = true) {
-    const pal = colors.palette;
+    // Always SHOW_STEPS small dots between anchors, from a palette of its own.
+    const pal = colors.row;
     const n = state.anchors.length;
-    const per = (pal.length - 1) / (n - 1); // palette entries from one anchor to the next
-    // Between anchors the row shows at most SHOW_STEPS evenly picked steps; the palette may hold more.
-    const SHOW_STEPS = 3;
-    const shown = [];
-    if (Number.isInteger(per)) {
-        const k = Math.min(SHOW_STEPS, per - 1);
-        for (let a = 0; a < n; a++) {
-            shown.push({ c: pal[a * per], anchor: a });
-            if (a < n - 1) for (let j = 1; j <= k; j++) shown.push({ c: pal[a * per + Math.round((j * per) / (k + 1))] });
-        }
-    }
+    const per = (pal.length - 1) / (n - 1);
+    const shown = Number.isInteger(per) ? pal.map((c, i) => (i % per === 0 ? { c, anchor: i / per } : { c })) : [];
     if (!force && el.anchors.children.length === shown.length) {
         shown.forEach((d, i) => { el.anchors.children[i].style.background = d.c; });
         return;
