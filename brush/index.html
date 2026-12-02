@@ -4,14 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="title" content="Inertia Brush — Radical Graphics" />
-    <meta name="description" content="A painting brush with weight and momentum. Fast strokes swell into wide flat shapes coloured from an image under the canvas, and the whole painting exports as huge, fine-lined vectors." />
+    <meta name="description" content="A painting brush with weight and momentum. Fast strokes swell into wide flat shapes colored from an image under the canvas, and the whole painting exports as huge, fine-lined vectors." />
     <meta property="og:title" content="Inertia Brush — Radical Graphics" />
     <meta property="og:description" content="A painting brush with weight and momentum. Colors sampled from an image, exported as huge vectors." />
     <meta property="og:image" content="https://radical.graphics/assets/radical_logo.png" />
     <title>Inertia Brush — Radical Graphics</title>
     <link rel="icon" href="/favicon.ico">
     <link rel="stylesheet" href="https://use.typekit.net/tok0jjl.css">
-    <link rel="stylesheet" href="brush.css?v=5">
+    <link rel="stylesheet" href="brush.css?v=6">
 </head>
 
 <body>
@@ -28,7 +28,7 @@
         <div id="ibBody">
             <section id="ibStagePane">
                 <div id="ibStage">
-                    <!-- Paper, then the colour source, then one canvas per layer, then the brush cursor. -->
+                    <!-- Paper, then the color source, then one canvas per layer, then the brush cursor. -->
                     <div id="ibSheet">
                         <canvas id="ibSource"></canvas>
                         <div id="ibLayers"></div>
@@ -38,7 +38,7 @@
                 </div>
                 <div id="ibActions">
                     <button class="dlBtn" id="ibAuto" type="button" title="Let the brush wander (A)" aria-pressed="false">Autopilot</button>
-                    <button class="dlBtn" id="ibImage" type="button" title="Choose the image colours are sampled from">Source image</button>
+                    <button class="dlBtn" id="ibImage" type="button" title="Choose the image colors are sampled from">Source image</button>
                     <button class="dlBtn" id="ibReset" type="button" title="Clear every layer and start a new painting">Reset</button>
                 </div>
                 <div id="ibStatus" role="status"></div>
@@ -80,15 +80,14 @@
                         <div class="sliders" id="ibBrushSliders"></div>
                     </div>
 
-                    <!-- ── Colour ───────────────────────────────────── -->
+                    <!-- ── Color ───────────────────────────────────── -->
                     <div class="group">
-                        <span class="groupLabel">Colour</span>
-                        <div class="optRow" id="optColor" role="radiogroup" aria-label="Colour mode">
+                        <span class="groupLabel">Color</span>
+                        <div class="optRow" id="optColor" role="radiogroup" aria-label="Color mode">
                             <button class="opt pill" data-val="sample" role="radio">From image</button>
-                            <button class="opt pill" data-val="solid" role="radio">Solid</button>
-                        </div>
-                        <div class="row" id="ibSolidRow">
-                            <label class="swatch"><input type="color" id="ibSolid" value="#1b1b1b"><span>Brush colour</span></label>
+                            <label class="opt pill swatchOpt" data-val="solid" role="radio" title="Paint in one color" aria-label="Solid color">
+                                <input type="color" id="ibSolid" value="#1b1b1b">
+                            </label>
                         </div>
                         <div class="sliders" id="ibColorSliders"></div>
                     </div>
@@ -99,8 +98,8 @@
                         <div class="optRow" id="optBg" role="radiogroup" aria-label="Background">
                             <button class="opt pill" data-val="white" role="radio">White</button>
                             <button class="opt pill" data-val="black" role="radio">Black</button>
-                            <label class="opt pill swatchOpt" data-val="custom" role="radio" title="Pick a background colour">
-                                <input type="color" id="ibBgColor" value="#f3e9d8"><span>Colour</span>
+                            <label class="opt pill swatchOpt" data-val="custom" role="radio" title="Pick a background color" aria-label="Custom background color">
+                                <input type="color" id="ibBgColor" value="#f3e9d8">
                             </label>
                         </div>
                     </div>
@@ -173,6 +172,6 @@
         </div>
     </main>
 
-    <script type="module" src="brush.js?v=5"></script>
+    <script type="module" src="brush.js?v=6"></script>
 </body>
 </html>

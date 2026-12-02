@@ -3,7 +3,7 @@
 // A brush of a few ribbons, each a damped spring chasing the pointer. Each step
 // a ribbon lays down one filled shape, bounded by curved edges either side of
 // its path; the faster it moves the wider that shape. The shape is filled flat
-// with the colour of a single pixel of the source image under the paper, so
+// with the color of a single pixel of the source image under the paper, so
 // layered strokes rebuild the image loosely, in blocks. Everything drawn is
 // kept as vector segments, so the painting can be replayed at any size: the
 // live canvases, a huge PNG, or SVG split across as many files as it needs.
@@ -11,7 +11,7 @@
 // ── Document ────────────────────────────────────────────────────────────────
 
 const DOC_LONG = 2000;         // long edge of the document, in document units
-const SAMPLE_LONG = 2048;      // long edge of the colour-sampling bitmap
+const SAMPLE_LONG = 2048;      // long edge of the color-sampling bitmap
 // One segment: left edge (x0 y0 cx cy x1 y1), right edge (same), fill rgba,
 // edge-line rgba, edge-line width.
 const STRIDE = 21;
@@ -34,18 +34,16 @@ const NIB_SLIDERS = [
 // Ribbon scale multiplies each preset's slow and fast widths and its spread.
 const SCALES = { xs: 0.25, s: 0.5, m: 1, l: 2, xl: 4 };
 const SCALE_ORDER = ['xs', 's', 'm', 'l', 'xl'];
+// Edge lines: always a thin, faint, darker trace of each shape's sides.
+const EDGE_ALPHA = 0.3;
+const EDGE_DARK = 0.5;
+const EDGE_WIDTH = 0.3;
 const RANDOM_CURL = 0.2;   // the '+random' checkbox next to Inertia
 const SOURCE_VIEW = 0.15;  // the source image shows faintly under the paint
 const BACKGROUNDS = { white: '#ffffff', black: '#000000' };
 
 const COLOR_SLIDERS = [
     { key: 'alpha', label: 'Fill opacity', min: 0, max: 1, step: 0.01 },
-    { key: 'fadeFast', label: 'Fade when fast', min: 0, max: 1, step: 0.01 },
-    { key: 'hold', label: 'Colour block length', min: 1, max: 30, step: 1 },
-    { key: 'jitter', label: 'Colour jitter', min: 0, max: 80, step: 1 },
-    { key: 'edges', label: 'Edge line opacity', min: 0, max: 1, step: 0.01 },
-    { key: 'edgeDark', label: 'Edge line darkness', min: 0, max: 1, step: 0.01 },
-    { key: 'edgeWidth', label: 'Edge line width', min: 0.05, max: 4, step: 0.05 },
 ];
 
 const LAYER_SLIDERS = [
@@ -57,11 +55,11 @@ const EXPORT_SLIDERS = [
 ];
 
 const PRESETS = {
-    bands:  { bristles: 3,  spread: 90,  stiffness: 0.05, inertia: 0.92, variance: 0.5,  minWidth: 1,   maxWidth: 160, speedRef: 45, nib: 'turn',  random: false, nibAngle: 30, alpha: 0.75, fadeFast: 0,   hold: 3,  edges: 0.5,  edgeDark: 0.6, edgeWidth: 0.5 },
-    nib:    { bristles: 1,  spread: 0,   stiffness: 0.08, inertia: 0.88, variance: 0,    minWidth: 6,   maxWidth: 140, speedRef: 40, nib: 'fixed', random: false, nibAngle: 35, alpha: 0.6,  fadeFast: 0,   hold: 5,  edges: 0.35, edgeDark: 0.4, edgeWidth: 0.4 },
-    glass:  { bristles: 6,  spread: 140, stiffness: 0.03, inertia: 0.94, variance: 0.7,  minWidth: 0,   maxWidth: 260, speedRef: 60, nib: 'turn',  random: false, nibAngle: 30, alpha: 0.18, fadeFast: 0.2, hold: 8,  edges: 0.4,  edgeDark: 0.3, edgeWidth: 0.3 },
-    loops:  { bristles: 4,  spread: 40,  stiffness: 0.04, inertia: 0.95, variance: 0.6,  minWidth: 0.5, maxWidth: 70,  speedRef: 35, nib: 'turn',  random: true,  nibAngle: 30, alpha: 0.7,  fadeFast: 0,   hold: 2,  edges: 0.6,  edgeDark: 0.8, edgeWidth: 0.4 },
-    hair:   { bristles: 12, spread: 60,  stiffness: 0.03, inertia: 0.94, variance: 0.9,  minWidth: 0.1, maxWidth: 3,   speedRef: 50, nib: 'turn',  random: false, nibAngle: 30, alpha: 0.6,  fadeFast: 0,   hold: 1,  edges: 0,    edgeDark: 0,   edgeWidth: 0.3 },
+    bands:  { bristles: 3,  spread: 90,  stiffness: 0.05, inertia: 0.92, variance: 0.5,  minWidth: 1,   maxWidth: 160, speedRef: 45, nib: 'turn',  random: false, nibAngle: 30, alpha: 0.75, hold: 3 },
+    nib:    { bristles: 1,  spread: 0,   stiffness: 0.08, inertia: 0.88, variance: 0,    minWidth: 6,   maxWidth: 140, speedRef: 40, nib: 'fixed', random: false, nibAngle: 35, alpha: 0.6,  hold: 5 },
+    glass:  { bristles: 6,  spread: 140, stiffness: 0.03, inertia: 0.94, variance: 0.7,  minWidth: 0,   maxWidth: 260, speedRef: 60, nib: 'turn',  random: false, nibAngle: 30, alpha: 0.18, hold: 8 },
+    loops:  { bristles: 4,  spread: 40,  stiffness: 0.04, inertia: 0.95, variance: 0.6,  minWidth: 0.5, maxWidth: 70,  speedRef: 35, nib: 'turn',  random: true,  nibAngle: 30, alpha: 0.7,  hold: 2 },
+    hair:   { bristles: 12, spread: 60,  stiffness: 0.03, inertia: 0.94, variance: 0.9,  minWidth: 0.1, maxWidth: 3,   speedRef: 50, nib: 'turn',  random: false, nibAngle: 30, alpha: 0.6,  hold: 1 },
 };
 
 const settings = {
@@ -70,12 +68,11 @@ const settings = {
     color: 'sample',
     solid: '#1b1b1b',
     paper: '#ffffff',
-    jitter: 10,
     scale: 'm',
     weight: 1,
 };
 
-const SETTINGS_KEY = 'ib.settings.v3';
+const SETTINGS_KEY = 'ib.settings.v4';
 try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
     if (saved && typeof saved === 'object') Object.assign(settings, saved);
@@ -234,7 +231,7 @@ function addLayer(props) {
     return layer;
 }
 
-// ── Colour source ───────────────────────────────────────────────────────────
+// ── Color source ───────────────────────────────────────────────────────────
 
 const sample = { w: 0, h: 0, data: null, image: null };
 
@@ -273,8 +270,8 @@ function sampleAt(x, y, out) {
     out[0] = sample.data[o]; out[1] = sample.data[o + 1]; out[2] = sample.data[o + 2];
 }
 
-// A generated colour field so there is something to paint from straight away.
-function colourField() {
+// A generated color field so there is something to paint from straight away.
+function colorField() {
     const c = document.createElement('canvas');
     c.width = 1200; c.height = Math.round(1200 * doc.h / doc.w);
     const ctx = c.getContext('2d');
@@ -482,19 +479,14 @@ function step() {
             // neighbouring shapes meet edge to edge along a smooth curve.
             const cx = (h[4] + h[0] + h[2] + h[6]) / 4, cy = (h[5] + h[1] + h[3] + h[7]) / 4;
             if (--b.hold <= 0) {
-                // A new colour block: one pixel, held flat for the next few shapes.
+                // A new color block: one pixel, held flat for the next few shapes.
                 if (settings.color === 'solid') { rgb[0] = solidRGB[0]; rgb[1] = solidRGB[1]; rgb[2] = solidRGB[2]; }
                 else sampleAt(cx, cy, rgb);
-                const j = settings.jitter;
-                b.cr = clamp255(rgb[0] + (Math.random() * 2 - 1) * j);
-                b.cg = clamp255(rgb[1] + (Math.random() * 2 - 1) * j);
-                b.cb = clamp255(rgb[2] + (Math.random() * 2 - 1) * j);
+                b.cr = rgb[0]; b.cg = rgb[1]; b.cb = rgb[2];
                 b.hold = settings.hold | 0;
             }
-            const fade = 1 - settings.fadeFast * ease;
-            const a = settings.alpha * fade;
-            const ea = settings.edges * fade;
-            if (a > 0.003 || ea > 0.003) {
+            const a = settings.alpha;
+            {
                 seg[0] = (h[4] + h[0]) / 2; seg[1] = (h[5] + h[1]) / 2;
                 seg[2] = h[0]; seg[3] = h[1];
                 seg[4] = (h[0] + lx) / 2; seg[5] = (h[1] + ly) / 2;
@@ -502,9 +494,9 @@ function step() {
                 seg[8] = h[2]; seg[9] = h[3];
                 seg[10] = (h[2] + rx) / 2; seg[11] = (h[3] + ry) / 2;
                 seg[12] = b.cr; seg[13] = b.cg; seg[14] = b.cb; seg[15] = a > 0.003 ? a : 0;
-                const k = 1 - settings.edgeDark;
-                seg[16] = b.cr * k; seg[17] = b.cg * k; seg[18] = b.cb * k; seg[19] = ea > 0.003 ? ea : 0;
-                seg[20] = settings.edgeWidth;
+                const k = 1 - EDGE_DARK;
+                seg[16] = b.cr * k; seg[17] = b.cg * k; seg[18] = b.cb * k; seg[19] = EDGE_ALPHA;
+                seg[20] = EDGE_WIDTH;
                 layer.segs.push(seg);
             }
         }
@@ -711,7 +703,7 @@ const nibInputs = buildSliders($('ibNibSliders'), NIB_SLIDERS, (k) => settings[k
 
 const colorInputs = buildSliders($('ibColorSliders'), COLOR_SLIDERS, (k) => settings[k], (k, v) => {
     settings[k] = v;
-    if (k !== 'jitter') { settings.preset = ''; syncPreset(); }
+    settings.preset = ''; syncPreset();
     saveSettings();
 });
 
@@ -760,16 +752,15 @@ const syncScale = bindOpts('optScale', () => settings.scale, (v) => {
 
 function setColorMode(v) {
     settings.color = v;
-    $('ibSolidRow').hidden = v !== 'solid';
     syncColor();
     saveSettings();
 }
 const syncColor = bindOpts('optColor', () => settings.color, setColorMode);
 
 $('ibSolid').value = settings.solid;
-$('ibSolid').addEventListener('input', (e) => { settings.solid = e.target.value; solidRGB = hexToRgb(settings.solid); saveSettings(); });
+$('ibSolid').addEventListener('input', (e) => { settings.solid = e.target.value; solidRGB = hexToRgb(settings.solid); setColorMode('solid'); });
 
-// Background: white, black, or any colour from the picker.
+// Background: white, black, or any color from the picker.
 function bgMode() {
     const p = settings.paper.toLowerCase();
     return p === BACKGROUNDS.white ? 'white' : p === BACKGROUNDS.black ? 'black' : 'custom';
@@ -957,7 +948,7 @@ function toggleAuto() {
 
 function updateButtons() { /* undo and redo live on the keyboard only */ }
 
-// Drag and drop: images become the colour source, .json files open as projects.
+// Drag and drop: images become the color source, .json files open as projects.
 ['dragenter', 'dragover'].forEach((t) => sheet.addEventListener(t, (e) => { e.preventDefault(); sheet.classList.add('dragging'); }));
 ['dragleave', 'drop'].forEach((t) => sheet.addEventListener(t, () => sheet.classList.remove('dragging')));
 sheet.addEventListener('drop', (e) => {
@@ -1318,7 +1309,7 @@ setColorMode(settings.color);
 layout();
 layers.push(makeLayer());
 mountLayers();
-buildSampleMap(colourField());
+buildSampleMap(colorField());
 makeBristles();
 brush.target.x = doc.w / 2; brush.target.y = doc.h / 2;
 resetBristles();

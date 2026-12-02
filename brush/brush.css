@@ -332,8 +332,11 @@ body {
 
 #ibDock {
     flex: 0 0 auto;
+    position: relative;
+    z-index: 2;
     border-top: 1px solid var(--line);
     background: var(--paper);
+    box-shadow: 0 -10px 24px -6px rgba(0, 0, 0, 0.12);
 }
 
 .dockPanel {
@@ -374,8 +377,8 @@ body {
 .inlineCheck { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); cursor: pointer; }
 .inlineCheck input { margin: 0; accent-color: var(--ink); }
 
-/* Background: the custom colour sits in the row as a pill with a swatch */
-.swatchOpt { gap: 8px; }
+/* Background: the custom color sits in the row as a pill with a swatch */
+.swatchOpt { gap: 8px; min-width: 46px; }
 .swatchOpt input { width: 18px; height: 18px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: none; cursor: pointer; }
 .swatchOpt input::-webkit-color-swatch-wrapper { padding: 0; }
 .swatchOpt input::-webkit-color-swatch { border: none; border-radius: 50%; }
