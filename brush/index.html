@@ -11,7 +11,7 @@
     <title>Inertia Brush — Radical Graphics</title>
     <link rel="icon" href="/favicon.ico">
     <link rel="stylesheet" href="https://use.typekit.net/tok0jjl.css">
-    <link rel="stylesheet" href="brush.css?v=4">
+    <link rel="stylesheet" href="brush.css?v=5">
 </head>
 
 <body>
@@ -37,120 +37,142 @@
                     </div>
                 </div>
                 <div id="ibActions">
-                    <button class="dlBtn" id="ibUndo" type="button" title="Undo (Ctrl/Cmd+Z)">Undo</button>
-                    <button class="dlBtn" id="ibRedo" type="button" title="Redo (Shift+Ctrl/Cmd+Z)">Redo</button>
                     <button class="dlBtn" id="ibAuto" type="button" title="Let the brush wander (A)" aria-pressed="false">Autopilot</button>
                     <button class="dlBtn" id="ibImage" type="button" title="Choose the image colours are sampled from">Source image</button>
                     <button class="dlBtn" id="ibReset" type="button" title="Clear every layer and start a new painting">Reset</button>
                 </div>
                 <div id="ibStatus" role="status"></div>
-                <div id="ibHint">Drag to paint &middot; A autopilot &middot; [ ] width &middot; H hide source &middot; N new layer</div>
+                <div id="ibHint">Drag to paint &middot; A autopilot &middot; [ ] ribbon scale &middot; H hide source &middot; N new layer &middot; Ctrl/Cmd+Z undo</div>
                 <input type="file" id="ibImageFile" accept="image/*" hidden>
                 <input type="file" id="ibProjectFile" accept=".json,application/json" hidden>
             </section>
 
             <section id="ibControls">
-                <!-- ── Brush ────────────────────────────────────────── -->
-                <div class="group">
-                    <span class="groupLabel">Preset</span>
-                    <div class="optRow" id="optPreset" role="radiogroup" aria-label="Brush preset">
-                        <button class="opt pill" data-val="bands" role="radio">Bands</button>
-                        <button class="opt pill" data-val="nib" role="radio">Nib</button>
-                        <button class="opt pill" data-val="glass" role="radio">Glass</button>
-                        <button class="opt pill" data-val="loops" role="radio">Loops</button>
-                        <button class="opt pill" data-val="hair" role="radio">Hair</button>
+                <div id="ibSettings">
+                    <!-- ── Brush ────────────────────────────────────── -->
+                    <div class="group">
+                        <span class="groupLabel">Preset</span>
+                        <div class="optRow" id="optPreset" role="radiogroup" aria-label="Brush preset">
+                            <button class="opt pill" data-val="bands" role="radio">Bands</button>
+                            <button class="opt pill" data-val="nib" role="radio">Nib</button>
+                            <button class="opt pill" data-val="glass" role="radio">Glass</button>
+                            <button class="opt pill" data-val="loops" role="radio">Loops</button>
+                            <button class="opt pill" data-val="hair" role="radio">Hair</button>
+                        </div>
+
+                        <span class="groupLabel">Ribbon scale</span>
+                        <div class="optRow" id="optScale" role="radiogroup" aria-label="Ribbon scale">
+                            <button class="opt pill" data-val="xs" role="radio">XS</button>
+                            <button class="opt pill" data-val="s" role="radio">S</button>
+                            <button class="opt pill" data-val="m" role="radio">M</button>
+                            <button class="opt pill" data-val="l" role="radio">L</button>
+                            <button class="opt pill" data-val="xl" role="radio">XL</button>
+                        </div>
+
+                        <span class="groupLabel">Nib</span>
+                        <div class="optRow" id="optNib" role="radiogroup" aria-label="Nib">
+                            <button class="opt pill" data-val="turn" role="radio">Turns with stroke</button>
+                            <button class="opt pill" data-val="fixed" role="radio">Fixed angle</button>
+                        </div>
+                        <div class="sliders" id="ibNibSliders"></div>
+
+                        <span class="groupLabel">Brush</span>
+                        <div class="sliders" id="ibBrushSliders"></div>
                     </div>
 
-                    <span class="groupLabel">Nib</span>
-                    <div class="optRow" id="optNib" role="radiogroup" aria-label="Nib">
-                        <button class="opt pill" data-val="turn" role="radio">Turns with stroke</button>
-                        <button class="opt pill" data-val="fixed" role="radio">Fixed angle</button>
+                    <!-- ── Colour ───────────────────────────────────── -->
+                    <div class="group">
+                        <span class="groupLabel">Colour</span>
+                        <div class="optRow" id="optColor" role="radiogroup" aria-label="Colour mode">
+                            <button class="opt pill" data-val="sample" role="radio">From image</button>
+                            <button class="opt pill" data-val="solid" role="radio">Solid</button>
+                        </div>
+                        <div class="row" id="ibSolidRow">
+                            <label class="swatch"><input type="color" id="ibSolid" value="#1b1b1b"><span>Brush colour</span></label>
+                        </div>
+                        <div class="sliders" id="ibColorSliders"></div>
                     </div>
 
-                    <span class="groupLabel">Brush</span>
-                    <div class="sliders" id="ibBrushSliders"></div>
+                    <!-- ── Background ───────────────────────────────── -->
+                    <div class="group">
+                        <span class="groupLabel">Background</span>
+                        <div class="optRow" id="optBg" role="radiogroup" aria-label="Background">
+                            <button class="opt pill" data-val="white" role="radio">White</button>
+                            <button class="opt pill" data-val="black" role="radio">Black</button>
+                            <label class="opt pill swatchOpt" data-val="custom" role="radio" title="Pick a background colour">
+                                <input type="color" id="ibBgColor" value="#f3e9d8"><span>Colour</span>
+                            </label>
+                        </div>
+                    </div>
                 </div>
 
-                <!-- ── Colour ───────────────────────────────────────── -->
-                <div class="group">
-                    <span class="groupLabel">Colour</span>
-                    <div class="optRow" id="optColor" role="radiogroup" aria-label="Colour mode">
-                        <button class="opt pill" data-val="sample" role="radio">From image</button>
-                        <button class="opt pill" data-val="solid" role="radio">Solid</button>
+                <!-- Layers and Export dock at the foot of the column; one opens at a time. -->
+                <div id="ibDock">
+                    <div class="dockPanel" id="ibLayersPanel" hidden>
+                        <ul id="ibLayerList" aria-label="Layers"></ul>
+                        <div class="row">
+                            <button class="mini" id="ibLayerAdd" type="button">+ Layer</button>
+                            <button class="mini" id="ibLayerUp" type="button" aria-label="Move layer up">&uarr;</button>
+                            <button class="mini" id="ibLayerDown" type="button" aria-label="Move layer down">&darr;</button>
+                            <button class="mini" id="ibLayerClear" type="button">Clear</button>
+                            <button class="mini" id="ibLayerDel" type="button">Delete</button>
+                        </div>
+                        <div class="sliders" id="ibLayerSliders"></div>
+                        <label class="selectRow"><span>Blend</span>
+                            <select id="ibBlend">
+                                <option value="normal">Normal</option>
+                                <option value="multiply">Multiply</option>
+                                <option value="screen">Screen</option>
+                                <option value="overlay">Overlay</option>
+                                <option value="darken">Darken</option>
+                                <option value="lighten">Lighten</option>
+                                <option value="difference">Difference</option>
+                            </select>
+                        </label>
                     </div>
-                    <div class="row" id="ibSolidRow">
-                        <label class="swatch"><input type="color" id="ibSolid" value="#1b1b1b"><span>Brush colour</span></label>
-                    </div>
-                    <div class="sliders" id="ibColorSliders"></div>
-                    <div class="row">
-                        <label class="swatch"><input type="color" id="ibPaper" value="#ffffff"><span>Paper</span></label>
-                        <button class="mini" id="ibNewSource" type="button" title="Generate a new colour field">New colour field</button>
-                    </div>
-                </div>
 
-                <!-- ── Layers ───────────────────────────────────────── -->
-                <div class="group">
-                    <span class="groupLabel">Layers</span>
-                    <ul id="ibLayerList" aria-label="Layers"></ul>
-                    <div class="row">
-                        <button class="mini" id="ibLayerAdd" type="button">+ Layer</button>
-                        <button class="mini" id="ibLayerUp" type="button" aria-label="Move layer up">&uarr;</button>
-                        <button class="mini" id="ibLayerDown" type="button" aria-label="Move layer down">&darr;</button>
-                        <button class="mini" id="ibLayerClear" type="button">Clear</button>
-                        <button class="mini" id="ibLayerDel" type="button">Delete</button>
+                    <div class="dockPanel" id="ibExportPanel" hidden>
+                        <label class="selectRow"><span>Size</span>
+                            <select id="ibScale">
+                                <option value="1">1&times;</option>
+                                <option value="4">4&times;</option>
+                                <option value="8" selected>8&times;</option>
+                                <option value="16">16&times;</option>
+                                <option value="32">32&times;</option>
+                            </select>
+                        </label>
+                        <label class="selectRow"><span>Paths per file</span>
+                            <select id="ibPerFile">
+                                <option value="10000">10,000</option>
+                                <option value="25000">25,000</option>
+                                <option value="50000">50,000</option>
+                                <option value="100000" selected>100,000</option>
+                                <option value="250000">250,000</option>
+                                <option value="0">One file</option>
+                            </select>
+                        </label>
+                        <div class="sliders" id="ibExportSliders"></div>
+                        <label class="check"><input type="checkbox" id="ibExportPaper" checked><span>Background behind the first file</span></label>
+                        <div class="note" id="ibExportNote"></div>
+                        <div class="row">
+                            <button class="dlBtn" id="ibSvg" type="button">Export SVG</button>
+                            <button class="dlBtn" id="ibPng" type="button">Export PNG</button>
+                        </div>
+                        <div class="row">
+                            <button class="mini" id="ibSave" type="button">Save project</button>
+                            <button class="mini" id="ibOpen" type="button">Open project</button>
+                        </div>
                     </div>
-                    <div class="sliders" id="ibLayerSliders"></div>
-                    <label class="selectRow"><span>Blend</span>
-                        <select id="ibBlend">
-                            <option value="normal">Normal</option>
-                            <option value="multiply">Multiply</option>
-                            <option value="screen">Screen</option>
-                            <option value="overlay">Overlay</option>
-                            <option value="darken">Darken</option>
-                            <option value="lighten">Lighten</option>
-                            <option value="difference">Difference</option>
-                        </select>
-                    </label>
-                </div>
 
-                <!-- ── Export ───────────────────────────────────────── -->
-                <div class="group">
-                    <span class="groupLabel">Export</span>
-                    <label class="selectRow"><span>Size</span>
-                        <select id="ibScale">
-                            <option value="1">1&times;</option>
-                            <option value="4">4&times;</option>
-                            <option value="8" selected>8&times;</option>
-                            <option value="16">16&times;</option>
-                            <option value="32">32&times;</option>
-                        </select>
-                    </label>
-                    <label class="selectRow"><span>Paths per file</span>
-                        <select id="ibPerFile">
-                            <option value="10000">10,000</option>
-                            <option value="25000">25,000</option>
-                            <option value="50000">50,000</option>
-                            <option value="100000" selected>100,000</option>
-                            <option value="250000">250,000</option>
-                            <option value="0">One file</option>
-                        </select>
-                    </label>
-                    <div class="sliders" id="ibExportSliders"></div>
-                    <label class="check"><input type="checkbox" id="ibExportPaper" checked><span>Paper behind the first file</span></label>
-                    <div class="note" id="ibExportNote"></div>
-                    <div class="row">
-                        <button class="dlBtn" id="ibSvg" type="button">Export SVG</button>
-                        <button class="dlBtn" id="ibPng" type="button">Export PNG</button>
-                    </div>
-                    <div class="row">
-                        <button class="mini" id="ibSave" type="button">Save project</button>
-                        <button class="mini" id="ibOpen" type="button">Open project</button>
+                    <div id="ibDockBar">
+                        <button class="dockBtn" type="button" aria-expanded="false" aria-controls="ibLayersPanel">Layers</button>
+                        <button class="dockBtn" type="button" aria-expanded="false" aria-controls="ibExportPanel">Export</button>
                     </div>
                 </div>
             </section>
         </div>
     </main>
 
-    <script type="module" src="brush.js?v=4"></script>
+    <script type="module" src="brush.js?v=5"></script>
 </body>
 </html>

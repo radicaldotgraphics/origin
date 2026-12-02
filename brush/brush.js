@@ -22,18 +22,21 @@ const doc = { w: DOC_LONG, h: Math.round(DOC_LONG * 2 / 3) };
 // ── Settings ────────────────────────────────────────────────────────────────
 
 const BRUSH_SLIDERS = [
-    { key: 'bristles', label: 'Ribbons', min: 1, max: 40, step: 1 },
-    { key: 'spread', label: 'Spread', min: 0, max: 300, step: 1 },
+    { key: 'bristles', label: 'Ribbons', min: 1, max: 12, step: 1 },
     { key: 'stiffness', label: 'Pull', min: 0.01, max: 0.5, step: 0.005 },
     { key: 'inertia', label: 'Inertia', min: 0.5, max: 0.985, step: 0.005 },
-    { key: 'variance', label: 'Ribbon variance', min: 0, max: 1, step: 0.01 },
-    { key: 'minWidth', label: 'Slow width', min: 0, max: 40, step: 0.1 },
-    { key: 'maxWidth', label: 'Fast width', min: 0.5, max: 400, step: 0.5 },
-    { key: 'speedRef', label: 'Speed for full width', min: 2, max: 120, step: 1 },
-    { key: 'nibAngle', label: 'Nib angle (fixed nib)', min: 0, max: 180, step: 1 },
-    { key: 'curl', label: 'Curl', min: 0, max: 0.4, step: 0.005 },
-    { key: 'tail', label: 'Follow-through', min: 0, max: 1, step: 0.01 },
 ];
+
+const NIB_SLIDERS = [
+    { key: 'nibAngle', label: 'Nib angle', min: 0, max: 180, step: 1 },
+];
+
+// Ribbon scale multiplies each preset's slow and fast widths and its spread.
+const SCALES = { xs: 0.25, s: 0.5, m: 1, l: 2, xl: 4 };
+const SCALE_ORDER = ['xs', 's', 'm', 'l', 'xl'];
+const RANDOM_CURL = 0.2;   // the '+random' checkbox next to Inertia
+const SOURCE_VIEW = 0.15;  // the source image shows faintly under the paint
+const BACKGROUNDS = { white: '#ffffff', black: '#000000' };
 
 const COLOR_SLIDERS = [
     { key: 'alpha', label: 'Fill opacity', min: 0, max: 1, step: 0.01 },
@@ -43,7 +46,6 @@ const COLOR_SLIDERS = [
     { key: 'edges', label: 'Edge line opacity', min: 0, max: 1, step: 0.01 },
     { key: 'edgeDark', label: 'Edge line darkness', min: 0, max: 1, step: 0.01 },
     { key: 'edgeWidth', label: 'Edge line width', min: 0.05, max: 4, step: 0.05 },
-    { key: 'sourceView', label: 'Show source', min: 0, max: 1, step: 0.01 },
 ];
 
 const LAYER_SLIDERS = [
@@ -55,11 +57,11 @@ const EXPORT_SLIDERS = [
 ];
 
 const PRESETS = {
-    bands:  { bristles: 3,  spread: 90,  stiffness: 0.05, inertia: 0.92, variance: 0.5,  minWidth: 1,   maxWidth: 160, speedRef: 45, nib: 'turn',  nibAngle: 30, curl: 0,    tail: 0.7, alpha: 0.75, fadeFast: 0,   hold: 3,  edges: 0.5,  edgeDark: 0.6, edgeWidth: 0.5 },
-    nib:    { bristles: 1,  spread: 0,   stiffness: 0.08, inertia: 0.88, variance: 0,    minWidth: 6,   maxWidth: 140, speedRef: 40, nib: 'fixed', nibAngle: 35, curl: 0,    tail: 0.5, alpha: 0.6,  fadeFast: 0,   hold: 5,  edges: 0.35, edgeDark: 0.4, edgeWidth: 0.4 },
-    glass:  { bristles: 6,  spread: 140, stiffness: 0.03, inertia: 0.94, variance: 0.7,  minWidth: 0,   maxWidth: 260, speedRef: 60, nib: 'turn',  nibAngle: 30, curl: 0,    tail: 1,   alpha: 0.18, fadeFast: 0.2, hold: 8,  edges: 0.4,  edgeDark: 0.3, edgeWidth: 0.3 },
-    loops:  { bristles: 4,  spread: 40,  stiffness: 0.04, inertia: 0.95, variance: 0.6,  minWidth: 0.5, maxWidth: 70,  speedRef: 35, nib: 'turn',  nibAngle: 30, curl: 0.12, tail: 1,   alpha: 0.7,  fadeFast: 0,   hold: 2,  edges: 0.6,  edgeDark: 0.8, edgeWidth: 0.4 },
-    hair:   { bristles: 24, spread: 60,  stiffness: 0.03, inertia: 0.94, variance: 0.9,  minWidth: 0.1, maxWidth: 3,   speedRef: 50, nib: 'turn',  nibAngle: 30, curl: 0.01, tail: 0.8, alpha: 0.6,  fadeFast: 0,   hold: 1,  edges: 0,    edgeDark: 0,   edgeWidth: 0.3 },
+    bands:  { bristles: 3,  spread: 90,  stiffness: 0.05, inertia: 0.92, variance: 0.5,  minWidth: 1,   maxWidth: 160, speedRef: 45, nib: 'turn',  random: false, nibAngle: 30, alpha: 0.75, fadeFast: 0,   hold: 3,  edges: 0.5,  edgeDark: 0.6, edgeWidth: 0.5 },
+    nib:    { bristles: 1,  spread: 0,   stiffness: 0.08, inertia: 0.88, variance: 0,    minWidth: 6,   maxWidth: 140, speedRef: 40, nib: 'fixed', random: false, nibAngle: 35, alpha: 0.6,  fadeFast: 0,   hold: 5,  edges: 0.35, edgeDark: 0.4, edgeWidth: 0.4 },
+    glass:  { bristles: 6,  spread: 140, stiffness: 0.03, inertia: 0.94, variance: 0.7,  minWidth: 0,   maxWidth: 260, speedRef: 60, nib: 'turn',  random: false, nibAngle: 30, alpha: 0.18, fadeFast: 0.2, hold: 8,  edges: 0.4,  edgeDark: 0.3, edgeWidth: 0.3 },
+    loops:  { bristles: 4,  spread: 40,  stiffness: 0.04, inertia: 0.95, variance: 0.6,  minWidth: 0.5, maxWidth: 70,  speedRef: 35, nib: 'turn',  random: true,  nibAngle: 30, alpha: 0.7,  fadeFast: 0,   hold: 2,  edges: 0.6,  edgeDark: 0.8, edgeWidth: 0.4 },
+    hair:   { bristles: 12, spread: 60,  stiffness: 0.03, inertia: 0.94, variance: 0.9,  minWidth: 0.1, maxWidth: 3,   speedRef: 50, nib: 'turn',  random: false, nibAngle: 30, alpha: 0.6,  fadeFast: 0,   hold: 1,  edges: 0,    edgeDark: 0,   edgeWidth: 0.3 },
 };
 
 const settings = {
@@ -69,15 +71,19 @@ const settings = {
     solid: '#1b1b1b',
     paper: '#ffffff',
     jitter: 10,
-    sourceView: 0.15,
+    scale: 'm',
     weight: 1,
 };
 
-const SETTINGS_KEY = 'ib.settings.v2';
+const SETTINGS_KEY = 'ib.settings.v3';
 try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
     if (saved && typeof saved === 'object') Object.assign(settings, saved);
 } catch (e) { /* storage unavailable: defaults */ }
+settings.bristles = Math.min(12, settings.bristles);
+if (!SCALES[settings.scale]) settings.scale = 'm';
+
+const scale = () => SCALES[settings.scale];
 
 let saveTimer = 0;
 function saveSettings() {
@@ -314,8 +320,7 @@ function loadImageFile(file) {
 
 const pointer = { x: 0, y: 0, inside: false, down: false, pressure: 0.5, id: null };
 const brush = {
-    painting: false,   // laying down paint (pointer held, or settling after release)
-    settle: 0,         // frames left of follow-through after release
+    painting: false,   // laying down paint: pointer held, or autopilot on
     bristles: [],
     target: { x: 0, y: 0 },
     dir: { x: 1, y: 0 },
@@ -345,13 +350,13 @@ function makeBristles() {
             x: 0, y: 0, vx: 0, vy: 0, dx: 1, dy: 0,
             hist: [NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN], // L1 R1 L2 R2 (x, y each)
             hold: 0, cr: 0, cg: 0, cb: 0,
-            w: settings.minWidth,
+            w: settings.minWidth * scale(),
         });
     }
 }
 
 function bristleTarget(b, out) {
-    const s = settings.spread;
+    const s = settings.spread * scale();
     const v = settings.variance;
     // Across the direction of travel (a ribbon) blended with a round scatter.
     const px = -brush.dir.y, py = brush.dir.x;
@@ -370,7 +375,7 @@ function resetBristles() {
         b.dx = brush.dir.x; b.dy = brush.dir.y;
         b.hist.fill(NaN);
         b.hold = 0;
-        b.w = settings.minWidth * b.ws;
+        b.w = settings.minWidth * scale() * b.ws;
     }
 }
 
@@ -383,7 +388,6 @@ function beginStroke() {
     strokeStart = { layer, start: layer.segs.count };
     redoStack.length = 0;
     brush.painting = true;
-    brush.settle = 0;
     resetBristles();
     updateButtons();
 }
@@ -428,16 +432,16 @@ function step() {
     const layer = layers[active];
     const paint = brush.painting && layer;
     const from = layer ? layer.segs.count : 0;
-    const settling = brush.painting && !pointer.down && !auto.on;
-    const tailFade = settling ? Math.max(0, brush.settle / Math.max(1, settings.tail * 90)) : 1;
+    const curl = settings.random ? RANDOM_CURL : 0;
+    const sc = scale();
 
     let maxSpeed = 0;
     for (const b of brush.bristles) {
         bristleTarget(b, tmpT);
         let ax = (tmpT.x - b.x) * b.k;
         let ay = (tmpT.y - b.y) * b.k;
-        if (settings.curl > 0) {
-            const c = settings.curl * Math.sin(brush.time * b.freq + b.phase);
+        if (curl > 0) {
+            const c = curl * Math.sin(brush.time * b.freq + b.phase);
             ax += -b.vy * c; ay += b.vx * c;
         }
         b.vx = (b.vx + ax) * b.d;
@@ -449,7 +453,7 @@ function step() {
         const f = Math.min(1, speed / settings.speedRef);
         const ease = f * f * (3 - 2 * f);
         const press = pointer.pressure > 0 && pointer.pressure !== 0.5 ? 0.4 + pointer.pressure * 1.2 : 1;
-        const wt = (settings.minWidth + (settings.maxWidth - settings.minWidth) * ease) * press * b.ws;
+        const wt = (settings.minWidth + (settings.maxWidth - settings.minWidth) * ease) * sc * press * b.ws;
         b.w += (wt - b.w) * 0.25;
 
         // The nib: across the ribbon's own direction of travel, or at a fixed angle
@@ -487,7 +491,7 @@ function step() {
                 b.cb = clamp255(rgb[2] + (Math.random() * 2 - 1) * j);
                 b.hold = settings.hold | 0;
             }
-            const fade = (1 - settings.fadeFast * ease) * tailFade;
+            const fade = 1 - settings.fadeFast * ease;
             const a = settings.alpha * fade;
             const ea = settings.edges * fade;
             if (a > 0.003 || ea > 0.003) {
@@ -509,11 +513,6 @@ function step() {
     }
 
     if (paint) drawSegments(layer.ctx, layer.segs, from, layer.segs.count);
-
-    if (settling) {
-        brush.settle--;
-        if (brush.settle <= 0 || maxSpeed < 0.08) endStroke();
-    }
 }
 
 function clamp255(v) { return v < 0 ? 0 : v > 255 ? 255 : v; }
@@ -539,7 +538,7 @@ function drawCursor() {
     ctx.strokeStyle = 'rgba(0,0,0,0.6)';
     ctx.lineWidth = 1 / s;
     ctx.beginPath();
-    ctx.arc(brush.target.x, brush.target.y, Math.max(6 / s, settings.spread * 0.15), 0, Math.PI * 2);
+    ctx.arc(brush.target.x, brush.target.y, Math.max(6 / s, settings.spread * scale() * 0.15), 0, Math.PI * 2);
     ctx.stroke();
 }
 
@@ -605,8 +604,7 @@ function release(e) {
     if (e.pointerId !== pointer.id || !pointer.down) return;
     pointer.down = false;
     pointer.id = null;
-    brush.settle = Math.round(settings.tail * 90);
-    if (brush.settle <= 0) endStroke();
+    endStroke(); // painting stops the moment the button comes up
 }
 sheet.addEventListener('pointerup', release);
 sheet.addEventListener('pointercancel', release);
@@ -645,7 +643,7 @@ function buildSliders(container, defs, get, set) {
     container.replaceChildren();
     const inputs = {};
     for (const def of defs) {
-        const wrap = document.createElement('label');
+        const wrap = document.createElement('div');
         wrap.className = 'slider';
         const name = document.createElement('span');
         name.textContent = def.label;
@@ -657,7 +655,7 @@ function buildSliders(container, defs, get, set) {
         input.addEventListener('input', () => { set(def.key, +input.value); show(); });
         wrap.append(name, out, input);
         container.append(wrap);
-        inputs[def.key] = { input, sync: () => { input.value = get(def.key); show(); } };
+        inputs[def.key] = { input, name, wrap, sync: () => { input.value = get(def.key); show(); } };
         inputs[def.key].sync();
     }
     return inputs;
@@ -681,7 +679,7 @@ const brushInputs = buildSliders($('ibBrushSliders'), BRUSH_SLIDERS, (k) => sett
     settings[k] = v;
     settings.preset = '';
     syncPreset();
-    if (k === 'bristles' || k === 'stiffness' || k === 'inertia' || k === 'variance') {
+    if (k === 'bristles' || k === 'stiffness' || k === 'inertia') {
         makeBristles();
         if (!brush.painting) resetBristles();
         else for (const b of brush.bristles) { b.x = brush.target.x; b.y = brush.target.y; }
@@ -689,10 +687,31 @@ const brushInputs = buildSliders($('ibBrushSliders'), BRUSH_SLIDERS, (k) => sett
     saveSettings();
 });
 
+// '+random' sits beside Inertia: it adds a wandering curl to every ribbon.
+const randomBox = document.createElement('label');
+randomBox.className = 'inlineCheck';
+randomBox.innerHTML = '<input type="checkbox"><span>+random</span>';
+brushInputs.inertia.name.append(randomBox);
+const randomInput = randomBox.querySelector('input');
+const syncRandom = () => { randomInput.checked = !!settings.random; };
+randomInput.addEventListener('change', () => {
+    settings.random = randomInput.checked;
+    settings.preset = '';
+    syncPreset();
+    saveSettings();
+});
+syncRandom();
+
+const nibInputs = buildSliders($('ibNibSliders'), NIB_SLIDERS, (k) => settings[k], (k, v) => {
+    settings[k] = v;
+    settings.preset = '';
+    syncPreset();
+    saveSettings();
+});
+
 const colorInputs = buildSliders($('ibColorSliders'), COLOR_SLIDERS, (k) => settings[k], (k, v) => {
     settings[k] = v;
-    if (k !== 'sourceView' && k !== 'jitter') { settings.preset = ''; syncPreset(); }
-    if (k === 'sourceView') sourceCanvas.style.opacity = v;
+    if (k !== 'jitter') { settings.preset = ''; syncPreset(); }
     saveSettings();
 });
 
@@ -713,16 +732,29 @@ const syncPreset = bindOpts('optPreset', () => settings.preset, (v) => {
     settings.preset = v;
     Object.values(brushInputs).forEach((i) => i.sync());
     Object.values(colorInputs).forEach((i) => i.sync());
+    nibInputs.nibAngle.sync();
+    syncRandom();
     syncNib();
     makeBristles();
     resetBristles();
     saveSettings();
 });
 
-const syncNib = bindOpts('optNib', () => settings.nib, (v) => {
+const syncNibOpts = bindOpts('optNib', () => settings.nib, (v) => {
     settings.nib = v;
     settings.preset = '';
     syncPreset();
+    syncNib();
+    saveSettings();
+});
+function syncNib() {
+    syncNibOpts();
+    $('ibNibSliders').hidden = settings.nib !== 'fixed';
+}
+syncNib();
+
+const syncScale = bindOpts('optScale', () => settings.scale, (v) => {
+    settings.scale = v;
     saveSettings();
 });
 
@@ -737,11 +769,33 @@ const syncColor = bindOpts('optColor', () => settings.color, setColorMode);
 $('ibSolid').value = settings.solid;
 $('ibSolid').addEventListener('input', (e) => { settings.solid = e.target.value; solidRGB = hexToRgb(settings.solid); saveSettings(); });
 
-$('ibPaper').value = settings.paper;
-function applyPaper() { sheet.style.background = settings.paper; }
-$('ibPaper').addEventListener('input', (e) => { settings.paper = e.target.value; applyPaper(); saveSettings(); });
+// Background: white, black, or any colour from the picker.
+function bgMode() {
+    const p = settings.paper.toLowerCase();
+    return p === BACKGROUNDS.white ? 'white' : p === BACKGROUNDS.black ? 'black' : 'custom';
+}
+function applyPaper() {
+    sheet.style.background = settings.paper;
+    if (bgMode() === 'custom') $('ibBgColor').value = settings.paper;
+    syncBg();
+}
+const syncBg = bindOpts('optBg', bgMode, (v) => {
+    settings.paper = BACKGROUNDS[v] || $('ibBgColor').value;
+    applyPaper();
+    saveSettings();
+});
+$('ibBgColor').addEventListener('input', (e) => { settings.paper = e.target.value; applyPaper(); saveSettings(); });
 
-$('ibNewSource').addEventListener('click', () => { buildSampleMap(colourField()); setColorMode('sample'); });
+// Dock: Layers and Export open above their buttons, one at a time.
+const dockBtns = [...document.querySelectorAll('.dockBtn')];
+dockBtns.forEach((btn) => btn.addEventListener('click', () => {
+    const open = btn.getAttribute('aria-expanded') !== 'true';
+    dockBtns.forEach((b) => {
+        const on = b === btn && open;
+        b.setAttribute('aria-expanded', String(on));
+        $(b.getAttribute('aria-controls')).hidden = !on;
+    });
+}));
 
 $('ibBlend').addEventListener('change', (e) => {
     const l = layers[active];
@@ -883,8 +937,6 @@ function moveLayer(d) {
 
 // ── UI: actions ─────────────────────────────────────────────────────────────
 
-$('ibUndo').addEventListener('click', undo);
-$('ibRedo').addEventListener('click', redo);
 $('ibAuto').addEventListener('click', toggleAuto);
 $('ibImage').addEventListener('click', () => $('ibImageFile').click());
 $('ibImageFile').addEventListener('change', (e) => { loadImageFile(e.target.files[0]); e.target.value = ''; });
@@ -903,10 +955,7 @@ function toggleAuto() {
     }
 }
 
-function updateButtons() {
-    $('ibUndo').disabled = brush.painting || undoStack.length === 0;
-    $('ibRedo').disabled = brush.painting || redoStack.length === 0;
-}
+function updateButtons() { /* undo and redo live on the keyboard only */ }
 
 // Drag and drop: images become the colour source, .json files open as projects.
 ['dragenter', 'dragover'].forEach((t) => sheet.addEventListener(t, (e) => { e.preventDefault(); sheet.classList.add('dragging'); }));
@@ -926,13 +975,12 @@ document.addEventListener('keydown', (e) => {
     if (mod) return;
     const k = e.key.toLowerCase();
     if (k === 'a') toggleAuto();
-    else if (k === 'h') { sourceCanvas.style.opacity = sourceCanvas.style.opacity === '0' ? settings.sourceView : 0; }
+    else if (k === 'h') { sourceCanvas.style.opacity = sourceCanvas.style.opacity === '0' ? SOURCE_VIEW : 0; }
     else if (k === 'n') addLayer();
     else if (k === '[' || k === ']') {
-        const f = k === ']' ? 1.15 : 1 / 1.15;
-        settings.maxWidth = Math.min(400, Math.max(0.1, settings.maxWidth * f));
-        settings.minWidth = Math.min(40, Math.max(0, settings.minWidth * f));
-        brushInputs.maxWidth.sync(); brushInputs.minWidth.sync();
+        const i = SCALE_ORDER.indexOf(settings.scale) + (k === ']' ? 1 : -1);
+        settings.scale = SCALE_ORDER[Math.max(0, Math.min(SCALE_ORDER.length - 1, i))];
+        syncScale();
         saveSettings();
     }
 });
@@ -1226,7 +1274,6 @@ async function openProject(file) {
         if (brush.painting) endStroke();
         doc.w = proj.doc.w; doc.h = proj.doc.h;
         settings.paper = proj.paper || '#ffffff';
-        $('ibPaper').value = settings.paper;
         applyPaper();
         layout();
         layers = proj.layers.map((pl) => {
@@ -1266,7 +1313,7 @@ window.addEventListener('beforeunload', (e) => {
     if (r.height > r.width * 1.1) { doc.w = Math.round(DOC_LONG * 2 / 3); doc.h = DOC_LONG; }
 }
 applyPaper();
-sourceCanvas.style.opacity = settings.sourceView;
+sourceCanvas.style.opacity = SOURCE_VIEW;
 setColorMode(settings.color);
 layout();
 layers.push(makeLayer());
