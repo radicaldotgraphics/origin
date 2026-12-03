@@ -39,7 +39,7 @@ const SOURCE_VIEW = 0.15;  // the source image shows faintly under the paint
 const BACKGROUNDS = { white: '#ffffff', gray: '#808080', black: '#000000' };
 
 const COLOR_SLIDERS = [
-    { key: 'alpha', label: 'Fill opacity', min: 0, max: 1, step: 0.01 },
+    { key: 'alpha', label: 'Opacity', min: 0, max: 1, step: 0.01 },
 ];
 
 const LAYER_SLIDERS = [
@@ -214,7 +214,10 @@ function switchActive(fn) {
     renderLayerList();
 }
 
+const MAX_LAYERS = 4;
+
 function addLayer(props) {
+    if (layers.length >= MAX_LAYERS) { notify(`${MAX_LAYERS} layers is the most a painting can have.`); return null; }
     const layer = makeLayer(props);
     switchActive(() => {
         layers.splice(active + 1, 0, layer);
@@ -765,10 +768,10 @@ dockBtns.forEach((btn) => btn.addEventListener('click', () => {
     });
 }));
 
-$('ibBlend').addEventListener('change', (e) => {
+const syncBlend = bindOpts('optBlend', () => layers[active]?.blend, (v) => {
     const l = layers[active];
     if (!l) return;
-    l.blend = e.target.value;
+    l.blend = v;
     applyLayerStyle(l);
 });
 
@@ -826,7 +829,8 @@ function syncLayerControls() {
     const l = layers[active];
     if (!l) return;
     layerInputs.opacity.sync();
-    $('ibBlend').value = l.blend;
+    syncBlend();
+    $('ibLayerAdd').disabled = layers.length >= MAX_LAYERS;
 }
 
 $('ibLayerAdd').addEventListener('click', () => addLayer());

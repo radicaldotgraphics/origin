@@ -403,3 +403,9 @@ body {
 .selectRow + .note { margin-top: 6px; }
 .note + .selectRow { margin-top: 14px; }
 .note + .sliders { margin-top: 14px; }
+
+/* Blend: icon buttons */
+.blendLabel { margin-top: 18px; }
+.opt.icon { width: 64px; height: 44px; padding: 0; border-radius: 8px; }
+.opt.icon svg { width: 48px; height: 31px; display: block; }
+#ibLayerAdd:disabled { opacity: 0.4; cursor: default; border-color: var(--line); }

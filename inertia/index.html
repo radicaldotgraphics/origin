@@ -11,7 +11,7 @@
     <title>Inertia — Radical Graphics</title>
     <link rel="icon" href="/favicon.ico">
     <link rel="stylesheet" href="https://use.typekit.net/tok0jjl.css">
-    <link rel="stylesheet" href="inertia.css?v=11">
+    <link rel="stylesheet" href="inertia.css?v=12">
 </head>
 
 <body>
@@ -103,17 +103,14 @@
                             <button class="mini" id="ibLayerDel" type="button">Delete</button>
                         </div>
                         <div class="sliders" id="ibLayerSliders"></div>
-                        <label class="selectRow"><span>Blend</span>
-                            <select id="ibBlend">
-                                <option value="normal">Normal</option>
-                                <option value="multiply">Multiply</option>
-                                <option value="screen">Screen</option>
-                                <option value="overlay">Overlay</option>
-                                <option value="darken">Darken</option>
-                                <option value="lighten">Lighten</option>
-                                <option value="difference">Difference</option>
-                            </select>
-                        </label>
+                        <span class="groupLabel blendLabel">Blend</span>
+                        <!-- Icons from shaders/src/algo-icons: the overlap of the two circles shows the mode. -->
+                        <div class="optRow" id="optBlend" role="radiogroup" aria-label="Blend">
+                            <button class="opt icon" data-val="normal" role="radio" title="Normal" aria-label="Normal"><svg viewBox="16 52 200 128" aria-hidden="true"><circle cx="81" cy="116" r="51" fill="black" stroke="black" stroke-width="12"/><circle cx="150" cy="116" r="51" fill="white" stroke="black" stroke-width="12"/></svg></button>
+                            <button class="opt icon" data-val="multiply" role="radio" title="Multiply" aria-label="Multiply"><svg viewBox="16 52 200 128" aria-hidden="true"><circle cx="150" cy="116" r="51" fill="white" stroke="black" stroke-width="12"/><circle cx="81" cy="116" r="51" fill="black" stroke="black" stroke-width="12"/></svg></button>
+                            <button class="opt icon" data-val="screen" role="radio" title="Screen" aria-label="Screen"><svg viewBox="16 52 200 128" aria-hidden="true"><circle cx="150" cy="116" r="51" fill="white" stroke="black" stroke-width="12"/><circle cx="81" cy="116" r="51" fill="black" stroke="black" stroke-width="12"/><path d="M115.5 78.4434C125.651 87.7715 132 101.144 132 116.002C132 130.859 125.65 144.23 115.5 153.559C105.35 144.23 99 130.859 99 116.002C99 101.144 105.349 87.7715 115.5 78.4434Z" fill="white" stroke="black" stroke-width="12"/></svg></button>
+                            <button class="opt icon" data-val="overlay" role="radio" title="Overlay" aria-label="Overlay"><svg viewBox="16 52 200 128" aria-hidden="true"><circle cx="150" cy="116" r="51" fill="white" stroke="black" stroke-width="12"/><circle cx="81" cy="116" r="51" fill="black" stroke="black" stroke-width="12"/><path d="M115.5 78.4434C125.651 87.7715 132 101.144 132 116.002C132 130.859 125.65 144.23 115.5 153.559C105.35 144.23 99 130.859 99 116.002C99 101.144 105.349 87.7715 115.5 78.4434Z" fill="#8C8C8C" stroke="black" stroke-width="12"/></svg></button>
+                        </div>
                     </div>
 
                     <div class="dockPanel" id="ibExportPanel" hidden>
@@ -154,6 +151,6 @@
         </div>
     </main>
 
-    <script type="module" src="inertia.js?v=13"></script>
+    <script type="module" src="inertia.js?v=14"></script>
 </body>
 </html>
