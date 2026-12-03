@@ -810,6 +810,7 @@ const layerInputs = buildSliders($('ibLayerSliders'), LAYER_SLIDERS, (k) => laye
 buildSliders($('ibExportSliders'), EXPORT_SLIDERS, (k) => settings[k], (k, v) => {
     settings[k] = v;
     saveSettings();
+    updateExportNote();   // a heavier outline reaches farther, so it can keep a shape
 });
 
 const syncPreset = bindOpts('optPreset', () => settings.preset, (v) => {
@@ -1078,10 +1079,36 @@ document.addEventListener('keydown', (e) => {
 
 function totalSegments() { return layers.reduce((n, l) => n + (l.visible ? l.segs.count : 0), 0); }
 
+// True when a shape, outline included, lies wholly outside the canvas. The
+// curves stay inside their control points, so those bound the whole shape.
+function offCanvas(d, o, pad) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let k = 0; k < 12; k += 2) {
+        const x = d[o + k], y = d[o + k + 1];
+        if (x < x0) x0 = x; if (x > x1) x1 = x;
+        if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    return x1 < -pad || y1 < -pad || x0 > doc.w + pad || y0 > doc.h + pad;
+}
+
+// Shapes the SVG will hold: visible layers, less anything off the canvas.
+function exportedSegments() {
+    let n = 0;
+    for (const l of layers) {
+        if (!l.visible) continue;
+        const d = l.segs.data;
+        for (let i = 0; i < l.segs.count; i++) {
+            const o = i * STRIDE;
+            if (!offCanvas(d, o, d[o + 20] * settings.weight)) n++;
+        }
+    }
+    return n;
+}
+
 function exportPlan() {
     const scale = +$('ibScale').value;
     const per = +$('ibPerFile').value || Infinity;
-    const total = totalSegments();
+    const total = exportedSegments();
     const files = Math.max(1, Math.ceil(total / per));
     return { scale, per, total, files, w: Math.round(doc.w * scale), h: Math.round(doc.h * scale) };
 }
@@ -1121,14 +1148,18 @@ async function exportSVG() {
     const openFile = () => {
         parts = [];
         chunks = [];
-        let head = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${doc.w}" height="${doc.h}" viewBox="0 0 ${doc.w} ${doc.h}">\n`;
-        parts.push(head);
+        // Everything sits in one group clipped to the canvas; an id unique to
+        // this export and part keeps files placed side by side from clashing.
+        // Release the clipping mask in Illustrator or Figma to see past the edge.
+        const clip = `inertia-${stamp}-clip${p.files > 1 ? `-part${String(fileIdx + 1).padStart(3, '0')}` : ''}`;
+        parts.push(`<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${doc.w}" height="${doc.h}" viewBox="0 0 ${doc.w} ${doc.h}">\n`,
+            `<defs><clipPath id="${clip}"><rect width="${doc.w}" height="${doc.h}"/></clipPath></defs>\n<g clip-path="url(#${clip})">\n`);
         openLayer = null;
     };
     const flush = () => { if (parts.length) { chunks.push(enc.encode(parts.join(''))); parts = []; } };
     const closeFile = () => {
         if (openLayer) parts.push('</g>\n');
-        parts.push('</svg>\n');
+        parts.push('</g>\n</svg>\n');
         flush();
         const name = p.files > 1 ? `${BRAND}inertia-${stamp}-part${String(fileIdx + 1).padStart(3, '0')}.svg` : `${BRAND}inertia-${stamp}.svg`;
         files.push({ name, chunks });
@@ -1140,6 +1171,7 @@ async function exportSVG() {
     for (const l of visible) {
         const d = l.segs.data;
         for (let i = 0; i < l.segs.count; i++) {
+            if (offCanvas(d, i * STRIDE, d[i * STRIDE + 20] * weight)) continue;
             if (inFile >= p.per) { closeFile(); openFile(); }
             if (openLayer !== l) {
                 if (openLayer) parts.push('</g>\n');
