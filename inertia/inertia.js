@@ -1029,7 +1029,7 @@ function updateExportNote() {
     const p = exportPlan();
     $('ibSizeNote').textContent = `${p.w.toLocaleString()} × ${p.h.toLocaleString()} px`;
     const files = p.files > 1 ? ` · ${p.files} SVG files, stacked in order` : '';
-    $('ibFilesNote').textContent = `${p.total.toLocaleString()} paths${files}` +
+    $('ibFilesNote').textContent = `${p.total.toLocaleString()} total paths${files}` +
         (p.files > 1 && layers.some((l) => l.visible && l.blend !== 'normal') ? '. Blend modes only mix within a file.' : '');
 }
 ['ibScale', 'ibPerFile'].forEach((id) => $(id).addEventListener('change', updateExportNote));
