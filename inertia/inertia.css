@@ -469,3 +469,10 @@ body {
     cursor: pointer;
 }
 #ibLayerList li.confirming .confirmDelete { display: flex; }
+
+/* Export: label and readout stacked on the left, the dropdown centered beside them */
+#ibExportPanel .selectRow { margin-top: 0; }
+#ibExportPanel .selectRow + .selectRow { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
+#ibExportPanel .selectRow + .sliders { margin-top: 24px; }
+.selectText { display: flex; flex-direction: column; gap: 3px; }
+.selectText .note { margin-top: 0; }

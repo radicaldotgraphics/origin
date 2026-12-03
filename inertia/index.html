@@ -11,7 +11,7 @@
     <title>Inertia — Radical Graphics</title>
     <link rel="icon" href="/favicon.ico">
     <link rel="stylesheet" href="https://use.typekit.net/tok0jjl.css">
-    <link rel="stylesheet" href="inertia.css?v=15">
+    <link rel="stylesheet" href="inertia.css?v=16">
 </head>
 
 <body>
@@ -113,7 +113,8 @@
                     </div>
 
                     <div class="dockPanel" id="ibExportPanel" hidden>
-                        <label class="selectRow"><span>Size</span>
+                        <div class="selectRow">
+                            <div class="selectText"><label for="ibScale">Size</label><div class="note" id="ibSizeNote"></div></div>
                             <select id="ibScale">
                                 <option value="1">1&times;</option>
                                 <option value="4">4&times;</option>
@@ -121,9 +122,9 @@
                                 <option value="16">16&times;</option>
                                 <option value="32">32&times;</option>
                             </select>
-                        </label>
-                        <div class="note" id="ibSizeNote"></div>
-                        <label class="selectRow"><span>Paths per file</span>
+                        </div>
+                        <div class="selectRow">
+                            <div class="selectText"><label for="ibPerFile">Paths per file</label><div class="note" id="ibFilesNote"></div></div>
                             <select id="ibPerFile">
                                 <option value="10000">10,000</option>
                                 <option value="25000">25,000</option>
@@ -132,8 +133,7 @@
                                 <option value="250000">250,000</option>
                                 <option value="0">One file</option>
                             </select>
-                        </label>
-                        <div class="note" id="ibFilesNote"></div>
+                        </div>
                         <div class="sliders" id="ibExportSliders"></div>
                         <div class="row">
                             <button class="dlBtn" id="ibSvg" type="button">Export SVG</button>
