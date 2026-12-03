@@ -47,7 +47,7 @@ const LAYER_SLIDERS = [
 ];
 
 const EXPORT_SLIDERS = [
-    { key: 'weight', label: 'Edge line weight on export', min: 0.05, max: 2, step: 0.05 },
+    { key: 'weight', label: 'Edge line weight on export', values: [0, 0.5, 1, 2] },
 ];
 
 const PRESETS = {
@@ -138,7 +138,7 @@ function drawSegments(ctx, buf, from, to, weight = 1) {
             ctx.closePath();
             ctx.fill();
         }
-        if (d[o + 19] > 0) {
+        if (d[o + 19] > 0 && weight > 0) {
             ctx.strokeStyle = `rgba(${d[o + 16] | 0},${d[o + 17] | 0},${d[o + 18] | 0},${d[o + 19]})`;
             ctx.lineWidth = d[o + 20] * weight;
             ctx.beginPath();
@@ -642,12 +642,22 @@ function buildSliders(container, defs, get, set) {
         const out = document.createElement('output');
         const input = document.createElement('input');
         input.type = 'range';
-        input.min = def.min; input.max = def.max; input.step = def.step;
-        const show = () => { out.textContent = fmtNum(+input.value, def.step); };
-        input.addEventListener('input', () => { set(def.key, +input.value); show(); });
+        // A slider with `values` snaps between those stops; its position is the index.
+        const vals = def.values;
+        if (vals) { input.min = 0; input.max = vals.length - 1; input.step = 1; }
+        else { input.min = def.min; input.max = def.max; input.step = def.step; }
+        const value = () => (vals ? vals[+input.value] : +input.value);
+        const show = () => { out.textContent = vals ? String(value()) : fmtNum(value(), def.step); };
+        input.addEventListener('input', () => { set(def.key, value()); show(); });
         wrap.append(name, out, input);
         container.append(wrap);
-        inputs[def.key] = { input, name, wrap, sync: () => { input.value = get(def.key); show(); } };
+        const place = (v) => {
+            if (!vals) return v;
+            let best = 0;
+            vals.forEach((x, i) => { if (Math.abs(x - v) < Math.abs(vals[best] - v)) best = i; });
+            return best;
+        };
+        inputs[def.key] = { input, name, wrap, sync: () => { input.value = place(get(def.key)); show(); } };
         inputs[def.key].sync();
     }
     return inputs;
@@ -987,7 +997,6 @@ async function exportSVG() {
         parts = [];
         chunks = [];
         let head = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${p.w}" height="${p.h}" viewBox="0 0 ${doc.w} ${doc.h}">\n`;
-        if (fileIdx === 0 && $('ibExportPaper').checked) head += `<rect width="${doc.w}" height="${doc.h}" fill="${settings.paper}"/>\n`;
         parts.push(head);
         openLayer = null;
     };
@@ -1019,7 +1028,7 @@ async function exportSVG() {
             if (d[o + 15] > 0) {
                 parts.push(`<path d="${L}L${n2(d[o + 10])} ${n2(d[o + 11])}Q${n2(d[o + 8])} ${n2(d[o + 9])} ${n2(d[o + 6])} ${n2(d[o + 7])}Z" fill="#${hex2(d[o + 12])}${hex2(d[o + 13])}${hex2(d[o + 14])}" fill-opacity="${n3(d[o + 15])}"/>\n`);
             }
-            if (d[o + 19] > 0) {
+            if (d[o + 19] > 0 && weight > 0) {
                 parts.push(`<path d="${L}M${n2(d[o + 6])} ${n2(d[o + 7])}Q${n2(d[o + 8])} ${n2(d[o + 9])} ${n2(d[o + 10])} ${n2(d[o + 11])}" fill="none" stroke="#${hex2(d[o + 16])}${hex2(d[o + 17])}${hex2(d[o + 18])}" stroke-opacity="${n3(d[o + 19])}" stroke-width="${n3(d[o + 20] * weight)}"/>\n`);
             }
             inFile++;
@@ -1052,7 +1061,6 @@ async function exportPNG() {
         const c = document.createElement('canvas');
         c.width = w; c.height = h;
         const ctx = c.getContext('2d');
-        if ($('ibExportPaper').checked) { ctx.fillStyle = settings.paper; ctx.fillRect(0, 0, w, h); }
         ctx.setTransform(scale, 0, 0, scale, 0, 0);
         ctx.lineCap = 'butt';
         ctx.lineJoin = 'round';
