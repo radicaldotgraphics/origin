@@ -7,7 +7,7 @@
 import { Poline, positionFunctions, randomHSLPair, randomHSLTriple } from './vendor/poline.mjs';
 import { convexPieces, hullPieces, piecesArea } from './glyphs.js?v=3';
 import { FONTS, fontUrl, previewCssUrl } from './fonts.js?v=2';
-import { PRESETS } from './presets.js?v=4';
+import { PRESETS } from './presets.js?v=5';
 import * as RAPIER from './vendor/rapier2d.mjs';
 
 const physicsReady = RAPIER.init();
@@ -122,6 +122,8 @@ function mergeSettings(base, saved) {
     // A font that has left the list (or a saved upload) falls back to the default.
     if (!FONTS.some((f) => f.id === out.font)) out.font = base.font;
     if (out.detailFont !== 'same' && !FONTS.some((f) => f.id === out.detailFont)) out.detailFont = base.detailFont;
+    // A preset that has gone keeps its words as Custom.
+    if (out.preset !== 'last' && !PRESETS.some((p) => p.id === out.preset)) { out.preset = 'last'; out.lastInput = out.text; }
     if (!SIZES[out.size]) out.size = base.size;
     if (!DETAIL_SIZES[out.detailScale]) out.detailScale = base.detailScale;
     if (!Array.isArray(out.lines) || out.lines.length !== 3) out.lines = [...base.lines];
@@ -1256,7 +1258,7 @@ let textTimer = 0;
 el.text.value = state.text;
 el.text.addEventListener('input', () => {
     state.text = el.text.value;
-    // Anything typed is kept as "Last input", whatever preset it started from.
+    // Anything typed is kept as Custom.
     state.lastInput = state.text;
     state.preset = 'last';
     syncPresets();
@@ -1327,7 +1329,7 @@ el.showDet.addEventListener('click', (e) => {
 /* ── presets ───────────────────────────────────────────────────────── */
 
 function buildPresets() {
-    const list = [...PRESETS.map((p) => ({ id: p.id, name: p.name })), { id: 'last', name: 'Last input' }];
+    const list = [...PRESETS.map((p) => ({ id: p.id, name: p.name })), { id: 'last', name: 'Custom' }];
     el.presets.replaceChildren(...list.map((p) => {
         const b = document.createElement('button');
         b.type = 'button';
@@ -1343,8 +1345,9 @@ function buildPresets() {
 function syncPresets() {
     for (const b of el.presets.children) {
         b.setAttribute('aria-checked', String(b.dataset.val === state.preset));
-        if (b.dataset.val === 'last') b.disabled = !state.lastInput;
     }
+    // The text box is only for Custom; a preset's words aren't for editing.
+    el.text.hidden = state.preset !== 'last';
 }
 
 el.presets.addEventListener('click', (e) => {
@@ -1361,6 +1364,7 @@ el.presets.addEventListener('click', (e) => {
     state.preset = b.dataset.val;
     el.text.value = state.text;
     syncPresets();
+    if (state.preset === 'last') el.text.focus();
     saveSettings();
     rebuild();
 });

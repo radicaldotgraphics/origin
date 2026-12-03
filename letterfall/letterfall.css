@@ -586,3 +586,5 @@ select.field {
 .groupLabel.paletteHead { align-items: center; }
 .anchorBtns { display: flex; gap: 6px; }
 .anchorBtns .opt.mini { width: 28px; height: 28px; font-size: 15px; }
+
+#lfText[hidden] { display: none; }

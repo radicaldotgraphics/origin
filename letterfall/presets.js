@@ -1,5 +1,5 @@
 /* Letterfall — preset texts. All public domain (Happy Birthday since the 2016
-   Marya v. Warner/Chappell ruling), bar Sunday, which is a song title only. Each brings its own
+   Marya v. Warner/Chappell ruling). Each brings its own
    title / author / date for the three detail lines. */
 
 export const PRESETS = [
@@ -60,15 +60,8 @@ So long lives this, and this gives life to thee.`,
     },
     {
         id: 'humpty',
-        name: 'Humpty Dumpty',
+        name: 'Humpty',
         lines: ['Humpty Dumpty', 'Traditional', '1797'],
         text: "Humpty Dumpty sat on a wall,\nHumpty Dumpty had a great fall.\nAll the king's horses and all the king's men\nCouldn't put Humpty together again.",
-    },
-    {
-        // The song's lyrics are under copyright, so this one is just its title.
-        id: 'sunday',
-        name: 'Sunday',
-        lines: ['Sunday Bloody Sunday', 'U2', '1983'],
-        text: 'Sunday, Bloody Sunday',
     },
 ];
