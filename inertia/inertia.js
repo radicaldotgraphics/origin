@@ -725,7 +725,15 @@ function setColorMode(v) {
 const syncColor = bindOpts('optColor', () => settings.color, setColorMode);
 
 $('ibSolid').value = settings.solid;
-$('ibSolid').addEventListener('input', (e) => { settings.solid = e.target.value; solidRGB = hexToRgb(settings.solid); setColorMode('solid'); });
+// A color picker can report its value again as it closes, even unchanged; only
+// a real change counts, or it would undo a click on "From image" made while
+// the picker was still open.
+$('ibSolid').addEventListener('input', (e) => {
+    if (e.target.value === settings.solid) return;
+    settings.solid = e.target.value;
+    solidRGB = hexToRgb(settings.solid);
+    setColorMode('solid');
+});
 
 // Background: white, black, or any color from the picker.
 function bgMode() {
@@ -734,7 +742,7 @@ function bgMode() {
 }
 function applyPaper() {
     sheet.style.background = settings.paper;
-    if (bgMode() === 'custom') $('ibBgColor').value = settings.paper;
+    if (bgMode() === 'custom') lastBgPick = $('ibBgColor').value = settings.paper;
     syncBg();
 }
 const syncBg = bindOpts('optBg', bgMode, (v) => {
@@ -742,7 +750,13 @@ const syncBg = bindOpts('optBg', bgMode, (v) => {
     applyPaper();
     saveSettings();
 });
-$('ibBgColor').addEventListener('input', (e) => { settings.paper = e.target.value; applyPaper(); saveSettings(); });
+// Same guard as the brush swatch: only a new color switches to it.
+let lastBgPick = $('ibBgColor').value;
+$('ibBgColor').addEventListener('input', (e) => {
+    if (e.target.value === lastBgPick) return;
+    lastBgPick = e.target.value;
+    settings.paper = e.target.value; applyPaper(); saveSettings();
+});
 
 // Dock: Layers and Export open above their buttons, one at a time.
 const dockBtns = [...document.querySelectorAll('.dockBtn')];
