@@ -134,7 +134,8 @@ body {
 
 #ibSheet.dragging #ibDrop { opacity: 1; }
 
-#ibActions { display: flex; gap: 10px; flex: 0 0 auto; }
+#ibActions { display: flex; justify-content: center; gap: 10px; flex: 0 0 auto; }
+#ibActions .dlBtn { max-width: 200px; }
 
 .dlBtn {
     flex: 1 1 0;
