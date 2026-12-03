@@ -41,6 +41,10 @@ body {
 #ibMark { display: block; line-height: 0; color: inherit; transition: var(--ease); }
 #ibMark:hover { opacity: 0.55; }
 #ibLogo { height: 34px; width: auto; fill: var(--ink); display: block; }
+#ibMarkAnim { display: none; height: 34px; aspect-ratio: 1607 / 452; }
+#ibMark.animated #ibLogo { display: none; }
+#ibMark.animated #ibMarkAnim { display: block; }
+#ibMarkAnim svg { display: block; width: 100%; height: 100%; }
 
 #ibTitle {
     font-family: field-gothic-compact, sans-serif;

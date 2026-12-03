@@ -571,7 +571,68 @@ function frame(now) {
     last = now;
     while (acc >= FIXED_DT) { step(); acc -= FIXED_DT; }
     drawCursor();
+    syncMark();
     requestAnimationFrame(frame);
+}
+
+// ── Logo ────────────────────────────────────────────────────────────────────
+
+// The same Lottie the main site and /qrcode run (/data.json, one source for the
+// mark), loaded last so it never delays painting. The inline SVG stays until the
+// animation is on screen, so any failure leaves the static mark. It pauses while
+// paint is going down or an export is running, so it never competes with them.
+let markAnim = null;
+const isBusy = () => brush.painting || $('ibSvg').disabled || $('ibPng').disabled;
+
+function syncMark() {
+    if (!markAnim) return;
+    const busy = isBusy();
+    if (busy && !markAnim.isPaused) markAnim.pause();
+    else if (!busy && markAnim.isPaused) markAnim.play();
+}
+
+// True when a layer paints with the lavender accent rather than the ink color.
+function isAccentLayer(layer) {
+    let accent = false;
+    (function walk(node) {
+        if (accent || !node || typeof node !== 'object') return;
+        if (Array.isArray(node)) { node.forEach(walk); return; }
+        if (node.ty === 'fl' && node.c && Array.isArray(node.c.k)) {
+            const [r, g, b] = node.c.k;
+            if (r + g + b > 1.5) accent = true;
+        }
+        Object.values(node).forEach(walk);
+    })(layer);
+    return accent;
+}
+
+function initMarkAnimation() {
+    const host = $('ibMarkAnim');
+    const mark = $('ibMark');
+    if (!host || !mark) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    Promise.all([
+        import('../qrcode/vendor/lottie-light.js'),
+        fetch('/data.json').then((r) => {
+            if (!r.ok) throw new Error(`data.json ${r.status}`);
+            return r.json();
+        }),
+    ])
+        .then(([{ default: lottie }, data]) => {
+            // Mono mark only: drop the accent layer the main site shows.
+            data.layers = data.layers.filter((l) => !isAccentLayer(l));
+            const anim = lottie.loadAnimation({
+                container: host,
+                renderer: 'svg',
+                loop: true,
+                autoplay: true,
+                animationData: data,
+                // Crop to the artwork's bounds so it matches the static mark.
+                rendererSettings: { viewBoxSize: '191 271 1607 452', preserveAspectRatio: 'xMidYMid meet' },
+            });
+            anim.addEventListener('DOMLoaded', () => { mark.classList.add('animated'); markAnim = anim; });
+        })
+        .catch(() => { /* static mark stands in */ });
 }
 
 // ── Layout ──────────────────────────────────────────────────────────────────
@@ -1278,3 +1339,4 @@ renderLayerList();
 updateButtons();
 updateExportNote();
 requestAnimationFrame(frame);
+initMarkAnimation();
