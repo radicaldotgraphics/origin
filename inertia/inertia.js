@@ -47,7 +47,7 @@ const LAYER_SLIDERS = [
 ];
 
 const EXPORT_SLIDERS = [
-    { key: 'weight', label: 'Edge line weight on export', values: [0, 0.5, 1, 2] },
+    { key: 'weight', label: 'Outline weight', values: [0, 0.5, 1, 2] },
 ];
 
 const PRESETS = {
@@ -1028,8 +1028,8 @@ function exportPlan() {
 function updateExportNote() {
     const p = exportPlan();
     $('ibSizeNote').textContent = `${p.w.toLocaleString()} × ${p.h.toLocaleString()} px`;
-    const files = p.files > 1 ? `${p.files} SVG files, stacked in order` : '1 SVG file';
-    $('ibFilesNote').textContent = `${p.total.toLocaleString()} shapes · ${files}` +
+    const files = p.files > 1 ? ` · ${p.files} SVG files, stacked in order` : '';
+    $('ibFilesNote').textContent = `${p.total.toLocaleString()} total paths${files}` +
         (p.files > 1 && layers.some((l) => l.visible && l.blend !== 'normal') ? '. Blend modes only mix within a file.' : '');
 }
 ['ibScale', 'ibPerFile'].forEach((id) => $(id).addEventListener('change', updateExportNote));
@@ -1040,6 +1040,10 @@ const n2 = (v) => String(Math.round(v * 100) / 100);
 const n3 = (v) => String(Math.round(v * 1000) / 1000);
 const hex2 = (v) => (v | 0).toString(16).padStart(2, '0');
 
+// Every download's name starts with this.
+const BRAND = 'radical_graphics_';
+
+// SVGs are vectors, so they always export at 1×; the size setting is for PNGs.
 async function exportSVG() {
     const p = exportPlan();
     if (!p.total) return notify('Nothing painted yet.');
@@ -1056,7 +1060,7 @@ async function exportSVG() {
     const openFile = () => {
         parts = [];
         chunks = [];
-        let head = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${p.w}" height="${p.h}" viewBox="0 0 ${doc.w} ${doc.h}">\n`;
+        let head = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${doc.w}" height="${doc.h}" viewBox="0 0 ${doc.w} ${doc.h}">\n`;
         parts.push(head);
         openLayer = null;
     };
@@ -1065,7 +1069,7 @@ async function exportSVG() {
         if (openLayer) parts.push('</g>\n');
         parts.push('</svg>\n');
         flush();
-        const name = p.files > 1 ? `inertia-${stamp}-part${String(fileIdx + 1).padStart(3, '0')}.svg` : `inertia-${stamp}.svg`;
+        const name = p.files > 1 ? `${BRAND}inertia-${stamp}-part${String(fileIdx + 1).padStart(3, '0')}.svg` : `${BRAND}inertia-${stamp}.svg`;
         files.push({ name, chunks });
         fileIdx++;
         inFile = 0;
@@ -1101,7 +1105,7 @@ async function exportSVG() {
     closeFile();
 
     if (files.length === 1) download(new Blob(files[0].chunks, { type: 'image/svg+xml' }), files[0].name);
-    else download(makeZip(files), `inertia-${stamp}-svg.zip`);
+    else download(makeZip(files), `${BRAND}inertia-${stamp}-svg.zip`);
     btn.textContent = 'Export SVG';
     btn.disabled = false;
 }
@@ -1136,7 +1140,7 @@ async function exportPNG() {
         }
         const blob = await new Promise((res) => c.toBlob(res, 'image/png'));
         if (!blob) throw new Error('The browser could not encode a PNG this large.');
-        download(blob, `inertia-${timestamp()}-${w}x${h}.png`);
+        download(blob, `${BRAND}inertia-${timestamp()}-${w}x${h}.png`);
         c.width = c.height = 1;
     } catch (err) {
         notify(err.message || String(err));
