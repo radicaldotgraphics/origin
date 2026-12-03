@@ -205,16 +205,20 @@ body {
     padding: 22px 36px 48px;
     overflow-y: auto;
     border-left: 1px solid var(--line);
-    scrollbar-width: none;
-    -ms-overflow-style: none;
+    /* The scrollbar's room is always kept, so nothing reflows as it comes
+       and goes; only its thumb fades in on hover. */
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
 }
 
-#lfControls::-webkit-scrollbar { width: 0; background: transparent; }
 #lfControls:hover,
-#lfControls:focus-within { scrollbar-width: thin; }
-#lfControls:hover::-webkit-scrollbar,
-#lfControls:focus-within::-webkit-scrollbar { width: 6px; }
-#lfControls::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.22); border-radius: 99px; }
+#lfControls:focus-within { scrollbar-color: rgba(0, 0, 0, 0.22) transparent; }
+/* Browsers that only know the -webkit- scrollbar (older Safari). */
+#lfControls::-webkit-scrollbar { width: 6px; background: transparent; }
+#lfControls::-webkit-scrollbar-thumb { background: transparent; border-radius: 99px; }
+#lfControls:hover::-webkit-scrollbar-thumb,
+#lfControls:focus-within::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.22); }
 
 #lfControls .group:first-of-type { padding-top: 0; }
 
