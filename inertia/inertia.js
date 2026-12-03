@@ -47,7 +47,7 @@ const LAYER_SLIDERS = [
 ];
 
 const EXPORT_SLIDERS = [
-    { key: 'weight', label: 'Edge line weight on export', values: [0, 0.5, 1, 2] },
+    { key: 'weight', label: 'Outline weight', values: [0, 0.5, 1, 2] },
 ];
 
 const PRESETS = {
@@ -1028,8 +1028,8 @@ function exportPlan() {
 function updateExportNote() {
     const p = exportPlan();
     $('ibSizeNote').textContent = `${p.w.toLocaleString()} × ${p.h.toLocaleString()} px`;
-    const files = p.files > 1 ? `${p.files} SVG files, stacked in order` : '1 SVG file';
-    $('ibFilesNote').textContent = `${p.total.toLocaleString()} shapes · ${files}` +
+    const files = p.files > 1 ? ` · ${p.files} SVG files, stacked in order` : '';
+    $('ibFilesNote').textContent = `${p.total.toLocaleString()} total paths${files}` +
         (p.files > 1 && layers.some((l) => l.visible && l.blend !== 'normal') ? '. Blend modes only mix within a file.' : '');
 }
 ['ibScale', 'ibPerFile'].forEach((id) => $(id).addEventListener('change', updateExportNote));
