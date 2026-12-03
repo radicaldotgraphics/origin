@@ -7,7 +7,7 @@
 import { Poline, positionFunctions, randomHSLPair, randomHSLTriple } from './vendor/poline.mjs';
 import { convexPieces, hullPieces, piecesArea } from './glyphs.js?v=3';
 import { FONTS, fontUrl, previewCssUrl } from './fonts.js?v=2';
-import { PRESETS } from './presets.js?v=3';
+import { PRESETS } from './presets.js?v=4';
 import * as RAPIER from './vendor/rapier2d.mjs';
 
 const physicsReady = RAPIER.init();
