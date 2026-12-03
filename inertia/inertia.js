@@ -36,7 +36,7 @@ const EDGE_DARK = 0.5;
 const EDGE_WIDTH = 0.3;
 const RANDOM_CURL = 0.2;   // the '+random' checkbox next to Inertia
 const SOURCE_VIEW = 0.15;  // the source image shows faintly under the paint
-const BACKGROUNDS = { white: '#ffffff', black: '#000000' };
+const BACKGROUNDS = { white: '#ffffff', gray: '#808080', black: '#000000' };
 
 const COLOR_SLIDERS = [
     { key: 'alpha', label: 'Fill opacity', min: 0, max: 1, step: 0.01 },
@@ -60,8 +60,6 @@ const PRESETS = {
 const settings = {
     preset: 'bands',
     ...PRESETS.bands,
-    color: 'sample',
-    solid: '#1b1b1b',
     paper: '#ffffff',
     scale: 'm',
     weight: 1,
@@ -244,6 +242,21 @@ function buildSampleMap(img) {
     sample.data = ctx.getImageData(0, 0, w, h).data;
     sample.image = img;
     drawSourceView();
+    drawThumb();
+}
+
+// The Color section shows the image colors come from, cropped like the canvas.
+function drawThumb() {
+    const c = $('ibThumb');
+    const h = 48, w = Math.round(Math.min(96, Math.max(32, h * doc.w / doc.h)));
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    c.width = w * dpr; c.height = h * dpr;
+    c.style.width = w + 'px'; c.style.height = h + 'px';
+    const img = sample.image;
+    if (!img) return;
+    const ctx = c.getContext('2d');
+    const k = Math.max(c.width / img.width, c.height / img.height);
+    ctx.drawImage(img, (c.width - img.width * k) / 2, (c.height - img.height * k) / 2, img.width * k, img.height * k);
 }
 
 function drawSourceView() {
@@ -303,7 +316,6 @@ function loadImageFile(file) {
             layout();
         }
         buildSampleMap(img);
-        setColorMode('sample');
     };
     img.src = url;
 }
@@ -371,7 +383,6 @@ function resetBristles() {
     }
 }
 
-let solidRGB = hexToRgb(settings.solid);
 let strokeStart = null; // { layer, start } while a stroke is open
 
 function beginStroke() {
@@ -469,8 +480,7 @@ function step() {
             const cx = (h[4] + h[0] + h[2] + h[6]) / 4, cy = (h[5] + h[1] + h[3] + h[7]) / 4;
             if (--b.hold <= 0) {
                 // A new color block: one pixel, held flat for the next few shapes.
-                if (settings.color === 'solid') { rgb[0] = solidRGB[0]; rgb[1] = solidRGB[1]; rgb[2] = solidRGB[2]; }
-                else sampleAt(cx, cy, rgb);
+                sampleAt(cx, cy, rgb);
                 b.cr = rgb[0]; b.cg = rgb[1]; b.cb = rgb[2];
                 b.hold = settings.hold | 0;
             }
@@ -567,7 +577,8 @@ function toDoc(e) {
 }
 
 sheet.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || auto.on) return;
+    if (e.button !== 0) return;
+    if (auto.on) { toggleAuto(); return; } // a click on the canvas takes back control
     sheet.setPointerCapture(e.pointerId);
     pointer.id = e.pointerId;
     pointer.down = true;
@@ -717,45 +728,20 @@ const syncScale = bindOpts('optScale', () => settings.scale, (v) => {
     saveSettings();
 });
 
-function setColorMode(v) {
-    settings.color = v;
-    syncColor();
-    saveSettings();
-}
-const syncColor = bindOpts('optColor', () => settings.color, setColorMode);
-
-$('ibSolid').value = settings.solid;
-// A color picker can report its value again as it closes, even unchanged; only
-// a real change counts, or it would undo a click on "From image" made while
-// the picker was still open.
-$('ibSolid').addEventListener('input', (e) => {
-    if (e.target.value === settings.solid) return;
-    settings.solid = e.target.value;
-    solidRGB = hexToRgb(settings.solid);
-    setColorMode('solid');
-});
-
-// Background: white, black, or any color from the picker.
+// Background: white, gray or black.
 function bgMode() {
     const p = settings.paper.toLowerCase();
-    return p === BACKGROUNDS.white ? 'white' : p === BACKGROUNDS.black ? 'black' : 'custom';
+    return Object.keys(BACKGROUNDS).find((k) => BACKGROUNDS[k] === p) || 'white';
 }
 function applyPaper() {
+    settings.paper = BACKGROUNDS[bgMode()];
     sheet.style.background = settings.paper;
-    if (bgMode() === 'custom') lastBgPick = $('ibBgColor').value = settings.paper;
     syncBg();
 }
 const syncBg = bindOpts('optBg', bgMode, (v) => {
-    settings.paper = BACKGROUNDS[v] || $('ibBgColor').value;
+    settings.paper = BACKGROUNDS[v];
     applyPaper();
     saveSettings();
-});
-// Same guard as the brush swatch: only a new color switches to it.
-let lastBgPick = $('ibBgColor').value;
-$('ibBgColor').addEventListener('input', (e) => {
-    if (e.target.value === lastBgPick) return;
-    lastBgPick = e.target.value;
-    settings.paper = e.target.value; applyPaper(); saveSettings();
 });
 
 // Dock: Layers and Export open above their buttons, one at a time.
@@ -910,12 +896,13 @@ function moveLayer(d) {
 // ── UI: actions ─────────────────────────────────────────────────────────────
 
 $('ibAuto').addEventListener('click', toggleAuto);
-$('ibImage').addEventListener('click', () => $('ibImageFile').click());
+$('ibAddImage').addEventListener('click', () => $('ibImageFile').click());
 $('ibImageFile').addEventListener('change', (e) => { loadImageFile(e.target.files[0]); e.target.value = ''; });
 
 function toggleAuto() {
     auto.on = !auto.on;
     $('ibAuto').setAttribute('aria-pressed', String(auto.on));
+    $('ibAuto').textContent = auto.on ? 'Stop autopilot' : 'Autopilot';
     if (auto.on) {
         pointer.down = false;
         if (brush.painting) endStroke();
@@ -1208,7 +1195,6 @@ window.addEventListener('beforeunload', (e) => {
 }
 applyPaper();
 sourceCanvas.style.opacity = SOURCE_VIEW;
-setColorMode(settings.color);
 layout();
 layers.push(makeLayer());
 mountLayers();
