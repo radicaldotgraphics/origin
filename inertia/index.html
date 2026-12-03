@@ -11,7 +11,7 @@
     <title>Inertia — Radical Graphics</title>
     <link rel="icon" href="/favicon.ico">
     <link rel="stylesheet" href="https://use.typekit.net/tok0jjl.css">
-    <link rel="stylesheet" href="inertia.css?v=10">
+    <link rel="stylesheet" href="inertia.css?v=11">
 </head>
 
 <body>
@@ -126,6 +126,7 @@
                                 <option value="32">32&times;</option>
                             </select>
                         </label>
+                        <div class="note" id="ibSizeNote"></div>
                         <label class="selectRow"><span>Paths per file</span>
                             <select id="ibPerFile">
                                 <option value="10000">10,000</option>
@@ -136,9 +137,9 @@
                                 <option value="0">One file</option>
                             </select>
                         </label>
+                        <div class="note" id="ibFilesNote"></div>
                         <div class="sliders" id="ibExportSliders"></div>
                         <label class="check"><input type="checkbox" id="ibExportPaper" checked><span>Background behind the first file</span></label>
-                        <div class="note" id="ibExportNote"></div>
                         <div class="row">
                             <button class="dlBtn" id="ibSvg" type="button">Export SVG</button>
                             <button class="dlBtn" id="ibPng" type="button">Export PNG</button>
@@ -154,6 +155,6 @@
         </div>
     </main>
 
-    <script type="module" src="inertia.js?v=11"></script>
+    <script type="module" src="inertia.js?v=12"></script>
 </body>
 </html>

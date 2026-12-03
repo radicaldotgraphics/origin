@@ -957,10 +957,10 @@ function exportPlan() {
 
 function updateExportNote() {
     const p = exportPlan();
-    const parts = p.files > 1 ? `${p.files} SVG files, stacked in order, zipped` : 'one SVG file';
-    $('ibExportNote').textContent =
-        `${p.total.toLocaleString()} shapes · ${p.w.toLocaleString()} × ${p.h.toLocaleString()} px · ${parts}.` +
-        (p.files > 1 && layers.some((l) => l.visible && l.blend !== 'normal') ? ' Blend modes only mix within a file.' : '');
+    $('ibSizeNote').textContent = `${p.w.toLocaleString()} × ${p.h.toLocaleString()} px`;
+    const files = p.files > 1 ? `${p.files} SVG files, stacked in order` : '1 SVG file';
+    $('ibFilesNote').textContent = `${p.total.toLocaleString()} shapes · ${files}` +
+        (p.files > 1 && layers.some((l) => l.visible && l.blend !== 'normal') ? '. Blend modes only mix within a file.' : '');
 }
 ['ibScale', 'ibPerFile'].forEach((id) => $(id).addEventListener('change', updateExportNote));
 

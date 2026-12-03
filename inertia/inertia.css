@@ -398,3 +398,8 @@ body {
     transition: var(--ease);
 }
 .addBtn:hover { border-color: var(--ink); }
+
+/* Export: the readouts sit just under the setting they describe */
+.selectRow + .note { margin-top: 6px; }
+.note + .selectRow { margin-top: 14px; }
+.note + .sliders { margin-top: 14px; }
