@@ -507,7 +507,8 @@ function glyphArea100(f, g) {
  * to the pile area that much text packs into. 9 letters come out huge,
  * 9000 tiny.
  */
-function autoSize(f) {
+/** Size that fills the poster, times `mult` (the XS–XL choice), never wider than the stage. */
+function autoSize(f, mult = 1) {
     const { w, h } = pileArea();
     const maxW = W - margin() * 2;
     let ink = 0;
@@ -519,15 +520,15 @@ function autoSize(f) {
                 const g = f.charToGlyph(ch);
                 if (g.index !== 0) { ink += glyphArea100(f, g); count++; }
             }
-            widest = Math.max(widest, state.split === 'words'
-                ? f.getAdvanceWidth(word, 100, { kerning: true })
-                : Math.max(...[...word].map((ch) => f.getAdvanceWidth(ch, 100))));
+            // Whole words, even when letters fall apart: a word broken across lines,
+            // or set wall to wall, jams against the sides instead of falling.
+            widest = Math.max(widest, f.getAdvanceWidth(word, 100, { kerning: true }));
         }
     }
     if (!ink) return 100;
-    let size = 100 * Math.sqrt((pack(count) * FILL * w * h) / ink);
-    // Every unit still has to fit across, and a lone letter shouldn't be taller than half the poster.
-    if (widest) size = Math.min(size, (100 * maxW) / widest);
+    let size = 100 * Math.sqrt((pack(count) * FILL * w * h) / ink) * mult;
+    // Whatever the size picked, every unit still has to fit across, and a lone letter shouldn't be taller than half the poster.
+    if (widest) size = Math.min(size, (100 * maxW * 0.94) / widest);
     return clamp(size, 4, h * 0.5 / (f.ascender / f.unitsPerEm));
 }
 
@@ -617,7 +618,7 @@ function compose() {
     stopLoop();
     const m = margin();
     const maxW = W - m * 2;
-    fontSize = autoSize(font) * SIZES[state.size];
+    fontSize = autoSize(font, SIZES[state.size]);
     hullOnly = words().flat().join('').length > HULL_ONLY;
     makeWorld();
     phase = 'composed';
