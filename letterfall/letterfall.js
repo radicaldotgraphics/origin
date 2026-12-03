@@ -6,7 +6,7 @@
 
 import { Poline, positionFunctions, randomHSLPair, randomHSLTriple } from './vendor/poline.mjs';
 import { convexPieces, hullPieces, piecesArea } from './glyphs.js?v=3';
-import { FONTS, fontUrl, previewCssUrl } from './fonts.js?v=1';
+import { FONTS, fontUrl, previewCssUrl } from './fonts.js?v=2';
 import { PRESETS } from './presets.js?v=3';
 import * as RAPIER from './vendor/rapier2d.mjs';
 
@@ -52,12 +52,9 @@ const defaults = {
     split: 'letters',
     font: 'anton',
     size: 'm',
-    align: 'left',
-    release: 'cascade',
     bounce: 'some',
     friction: 'normal',
     anchors: [[18, 0.85, 0.55], [48, 0.95, 0.62], [205, 0.7, 0.32]],
-    steps: 3,
     hue: 0,
     colorBy: 'letter',
     bg: 'light',
@@ -89,9 +86,6 @@ const el = {
     anchors: $('lfAnchors'),
     anchorAdd: $('lfAnchorAdd'),
     anchorDel: $('lfAnchorDel'),
-    palette: $('lfPalette'),
-    steps: $('lfSteps'),
-    stepsOut: $('lfStepsOut'),
     hue: $('lfHue'),
     hueOut: $('lfHueOut'),
     lines: [$('lfLine1'), $('lfLine2'), $('lfLine3')],
@@ -125,9 +119,11 @@ function mergeSettings(base, saved) {
         }
     }
     if (!Array.isArray(out.anchors) || out.anchors.length < 2) out.anchors = structuredClone(base.anchors);
+    // A font that has left the list (or a saved upload) falls back to the default.
+    if (!FONTS.some((f) => f.id === out.font)) out.font = base.font;
+    if (out.detailFont !== 'same' && !FONTS.some((f) => f.id === out.detailFont)) out.detailFont = base.detailFont;
     if (!SIZES[out.size]) out.size = base.size;
     if (!DETAIL_SIZES[out.detailScale]) out.detailScale = base.detailScale;
-    if (out.release === 'scatter') out.release = 'cascade';
     if (!Array.isArray(out.lines) || out.lines.length !== 3) out.lines = [...base.lines];
     return out;
 }
@@ -299,17 +295,35 @@ function contrast(a, b) {
 }
 
 /** Everything the poster needs from the palette, worked out once per change. */
-let colors = { palette: [], bg: '#fff', letters: ['#000'], solid: '#000', detail: '#000' };
+let lineCount = 1;
+let colors = { palette: [], row: [], bg: '#fff', letters: ['#000'], solid: '#000', detail: '#000' };
 
-function computeColors() {
+/** Steps between anchors: a few for cycling, more when a sweep or many lines want a smooth run. */
+function steps() {
+    const n = state.anchors.length;
+    if (state.colorBy === 'sweep') return 8;
+    // Enough for every line to get its own color, top to bottom.
+    if (state.colorBy === 'line') return Math.min(8, Math.max(2, Math.ceil((lineCount - n) / (n - 1)) + 1));
+    return 2;
+}
+
+/** The steps the palette row shows between anchors, whatever the poster uses. */
+const SHOW_STEPS = 3;
+
+function polineHex(numPoints) {
     const p = new Poline({
         anchorColors: state.anchors.map((a) => [...a]),
-        numPoints: state.steps,
+        numPoints,
         positionFunction: positionFunctions.linearPosition,
     });
     if (state.hue) p.shiftHue(state.hue);
-    const hsl = p.colors;
+    return p.colors;
+}
+
+function computeColors() {
+    const hsl = polineHex(steps());
     const palette = hsl.map(([h, s, l]) => hex(hslToRgb(h, s, l)));
+    const row = polineHex(SHOW_STEPS).map(([h, s, l]) => hex(hslToRgb(h, s, l)));
 
     let bg;
     let letters = palette;
@@ -329,26 +343,52 @@ function computeColors() {
     const best = [...letters].sort((a, b) => contrast(b, bg) - contrast(a, bg))[0];
     const ink = luminance(bg) > 0.4 ? '#111111' : '#f5f5f5';
     const detail = contrast(best, bg) >= 4.5 ? best : ink;
-    colors = { palette, bg, letters, solid: best, detail };
+    colors = { palette, row, bg, letters, solid: best, detail };
 }
 
 function letterColor(part, total) {
     const L = colors.letters;
     switch (state.colorBy) {
         case 'word': return L[part.word % L.length];
-        case 'line': return L[part.line % L.length];
+        case 'line': return L[Math.min(L.length - 1, Math.floor((part.line / lineCount) * L.length))];
         case 'sweep': return L[Math.min(L.length - 1, Math.floor((part.letter / Math.max(1, total)) * L.length))];
         case 'solid': return colors.solid;
         default: return L[part.letter % L.length];
     }
 }
 
-function renderSwatches() {
+/* The palette as a row: anchors are big, editable dots; Poline's steps between
+   them are small ones. Rebuilt only when the count changes, so a color picker
+   that is open stays open while its anchor is dragged. */
+function renderSwatches(force = true) {
+    // Always SHOW_STEPS small dots between anchors, from a palette of its own.
+    const pal = colors.row;
+    const n = state.anchors.length;
+    const per = (pal.length - 1) / (n - 1);
+    const shown = Number.isInteger(per) ? pal.map((c, i) => (i % per === 0 ? { c, anchor: i / per } : { c })) : [];
+    if (!force && el.anchors.children.length === shown.length) {
+        shown.forEach((d, i) => { el.anchors.children[i].style.background = d.c; });
+        return;
+    }
     el.anchors.replaceChildren();
-    state.anchors.forEach((a, k) => {
+    for (const d of shown) {
+        if (d.anchor !== undefined) { el.anchors.append(anchorDot(d.anchor, d.c)); continue; }
+        const s = document.createElement('span');
+        s.className = 'dot step';
+        s.style.background = d.c;
+        el.anchors.append(s);
+    }
+    // Should the palette ever not line up with the anchors, still offer every anchor.
+    if (!Number.isInteger(per)) {
+        el.anchors.replaceChildren(...state.anchors.map((a, k) => anchorDot(k, hex(hslToRgb(a[0] + state.hue, a[1], a[2])))));
+    }
+    el.anchorAdd.disabled = n >= 5;
+    el.anchorDel.disabled = n <= 2;
+}
+
+function anchorDot(k, c) {
         const label = document.createElement('label');
-        label.className = 'swatch';
-        const c = hex(hslToRgb(a[0] + state.hue, a[1], a[2]));
+        label.className = 'dot anchor';
         label.style.background = c;
         const input = document.createElement('input');
         input.type = 'color';
@@ -362,25 +402,12 @@ function renderSwatches() {
         });
         input.addEventListener('change', saveSettings);
         label.append(input);
-        el.anchors.append(label);
-    });
-    el.anchorAdd.disabled = state.anchors.length >= 5;
-    el.anchorDel.disabled = state.anchors.length <= 2;
-}
-
-function renderPalette() {
-    el.palette.replaceChildren(...colors.palette.map((c) => {
-        const s = document.createElement('span');
-        s.className = 'swatch';
-        s.style.background = c;
-        return s;
-    }));
+        return label;
 }
 
 function colorsChanged(swatches = true) {
     computeColors();
-    if (swatches) renderSwatches();
-    renderPalette();
+    renderSwatches(swatches);
     draw();
 }
 
@@ -617,8 +644,6 @@ function compose() {
     lines.forEach((line, li) => {
         const y = top + asc + li * lh;
         let x = m;
-        if (state.align === 'center') x = m + (maxW - line.width) / 2;
-        if (state.align === 'right') x = m + maxW - line.width;
         for (const w of line.words) {
             const glyphs = [];
             font.forEachGlyph(w.text, x, y, fontSize, { kerning: true }, (g, gx, gy) => {
@@ -644,6 +669,8 @@ function compose() {
     el.textNote.textContent = notes.join(' ');
 
     updateButtons();
+    lineCount = Math.max(1, items.reduce((k, it) => Math.max(k, it.line + 1), 0));
+    if (state.colorBy === 'line') { computeColors(); renderSwatches(false); } // the steps follow the line count
     draw();
 }
 
@@ -698,12 +725,9 @@ function drop() {
     phase = 'falling';
     simTime = 0;
     quiet = 0;
-    const lines = items.reduce((n, it) => Math.max(n, it.line + 1), 0);
-    items.forEach((it, i) => {
-        // Cascade: line by line from the bottom, over no more than ~2.5 s however long the text.
-        it.at = state.release === 'cascade' ? (lines - 1 - it.line) * Math.min(0.16, 2.5 / lines) + (i % 7) * 0.012 : 0;
-    });
-    lastRelease = items.reduce((t, it) => Math.max(t, it.at), 0);
+    // Everything lets go at once (streamed past LIVE_CAP for long texts).
+    for (const it of items) it.at = 0;
+    lastRelease = 0;
     waiting = items.length;
     moving = 0;
     updateButtons();
@@ -1207,14 +1231,11 @@ el.text.addEventListener('input', () => {
 wireCheck(el.upper, 'upper', rebuild);
 wireOptions('optSplit', 'split', rebuild);
 wireOptions('optSize', 'size', rebuild);
-wireOptions('optAlign', 'align', rebuild);
-wireOptions('optRelease', 'release', () => {});
 wireOptions('optBounce', 'bounce', physicsChanged);
 wireOptions('optFriction', 'friction', physicsChanged);
 
-wireRange(el.steps, el.stepsOut, 'steps', (v) => String(v), () => {}, () => colorsChanged(false));
 wireRange(el.hue, el.hueOut, 'hue', (v) => `${v}°`, () => {}, () => colorsChanged());
-wireOptions('optColorBy', 'colorBy', draw);
+wireOptions('optColorBy', 'colorBy', () => colorsChanged(false));
 wireOptions('optBg', 'bg', () => colorsChanged(false));
 
 el.anchorAdd.addEventListener('click', () => {
@@ -1342,7 +1363,6 @@ buildFontPicker();
 buildPresets();
 computeColors();
 renderSwatches();
-renderPalette();
 fit();
 rebuild();
 

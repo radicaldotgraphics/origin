@@ -19,7 +19,6 @@ export const FONTS = [
     { id: 'dm-serif-display', name: 'DM Serif Display', w: 400 },
     { id: 'playfair-display', name: 'Playfair Display', w: 900 },
     { id: 'fraunces', name: 'Fraunces', w: 900 },
-    { id: 'instrument-serif', name: 'Instrument Serif', w: 400 },
     { id: 'shrikhand', name: 'Shrikhand', w: 400 },
     { id: 'caprasimo', name: 'Caprasimo', w: 400 },
 ];
