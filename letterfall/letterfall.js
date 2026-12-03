@@ -520,9 +520,10 @@ function autoSize(f, mult = 1) {
                 const g = f.charToGlyph(ch);
                 if (g.index !== 0) { ink += glyphArea100(f, g); count++; }
             }
-            // Whole words, even when letters fall apart: a word broken across lines,
-            // or set wall to wall, jams against the sides instead of falling.
-            widest = Math.max(widest, f.getAdvanceWidth(word, 100, { kerning: true }));
+            // The widest thing that falls on its own: a whole word, or a single letter.
+            widest = Math.max(widest, state.split === 'words'
+                ? f.getAdvanceWidth(word, 100, { kerning: true })
+                : Math.max(...[...word].map((ch) => f.getAdvanceWidth(ch, 100))));
         }
     }
     if (!ink) return 100;
