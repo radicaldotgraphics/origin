@@ -377,9 +377,24 @@ body {
 .inlineCheck { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); cursor: pointer; }
 .inlineCheck input { margin: 0; accent-color: var(--ink); }
 
-/* Background: the custom color sits in the row as a pill with a swatch */
-.swatchOpt { gap: 8px; min-width: 46px; }
-.swatchOpt input { width: 18px; height: 18px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: none; cursor: pointer; }
-.swatchOpt input::-webkit-color-swatch-wrapper { padding: 0; }
-.swatchOpt input::-webkit-color-swatch { border: none; border-radius: 50%; }
-.swatchOpt input::-moz-color-swatch { border: none; border-radius: 50%; }
+/* Background swatches: a circle of the color inside a pill */
+.swatchOpt { min-width: 46px; }
+.swatchOpt .dot { width: 18px; height: 18px; border-radius: 50%; background: var(--c); border: 1px solid var(--line); }
+
+/* Color source: a thumbnail of the image, and + to choose another */
+.sourceRow { margin-top: 0; }
+#ibThumb { display: block; border-radius: 6px; border: 1px solid var(--line); background: #f2f2f2; }
+.addBtn {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: var(--paper);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    transition: var(--ease);
+}
+.addBtn:hover { border-color: var(--ink); }

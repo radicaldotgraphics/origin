@@ -11,7 +11,7 @@
     <title>Inertia — Radical Graphics</title>
     <link rel="icon" href="/favicon.ico">
     <link rel="stylesheet" href="https://use.typekit.net/tok0jjl.css">
-    <link rel="stylesheet" href="inertia.css?v=7">
+    <link rel="stylesheet" href="inertia.css?v=10">
 </head>
 
 <body>
@@ -38,13 +38,11 @@
                 </div>
                 <div id="ibActions">
                     <button class="dlBtn" id="ibAuto" type="button" title="Let the brush wander (A)" aria-pressed="false">Autopilot</button>
-                    <button class="dlBtn" id="ibImage" type="button" title="Choose the image colors are sampled from">Source image</button>
                     <button class="dlBtn" id="ibReset" type="button" title="Clear every layer and start a new painting">Reset</button>
                 </div>
                 <div id="ibStatus" role="status"></div>
                 <div id="ibHint">Drag to paint &middot; A autopilot &middot; [ ] ribbon scale &middot; H hide source &middot; N new layer &middot; Ctrl/Cmd+Z undo</div>
                 <input type="file" id="ibImageFile" accept="image/*" hidden>
-                <input type="file" id="ibProjectFile" accept=".json,application/json" hidden>
             </section>
 
             <section id="ibControls">
@@ -54,7 +52,6 @@
                         <span class="groupLabel">Preset</span>
                         <div class="optRow" id="optPreset" role="radiogroup" aria-label="Brush preset">
                             <button class="opt pill" data-val="bands" role="radio">Bands</button>
-                            <button class="opt pill" data-val="nib" role="radio">Nib</button>
                             <button class="opt pill" data-val="glass" role="radio">Glass</button>
                             <button class="opt pill" data-val="loops" role="radio">Loops</button>
                             <button class="opt pill" data-val="hair" role="radio">Hair</button>
@@ -69,13 +66,6 @@
                             <button class="opt pill" data-val="xl" role="radio">XL</button>
                         </div>
 
-                        <span class="groupLabel">Nib</span>
-                        <div class="optRow" id="optNib" role="radiogroup" aria-label="Nib">
-                            <button class="opt pill" data-val="turn" role="radio">Turns with stroke</button>
-                            <button class="opt pill" data-val="fixed" role="radio">Fixed angle</button>
-                        </div>
-                        <div class="sliders" id="ibNibSliders"></div>
-
                         <span class="groupLabel">Brush</span>
                         <div class="sliders" id="ibBrushSliders"></div>
                     </div>
@@ -83,11 +73,9 @@
                     <!-- ── Color ───────────────────────────────────── -->
                     <div class="group">
                         <span class="groupLabel">Color</span>
-                        <div class="optRow" id="optColor" role="radiogroup" aria-label="Color mode">
-                            <button class="opt pill" data-val="sample" role="radio">From image</button>
-                            <label class="opt pill swatchOpt" data-val="solid" role="radio" title="Paint in one color" aria-label="Solid color">
-                                <input type="color" id="ibSolid" value="#1b1b1b">
-                            </label>
+                        <div class="row sourceRow">
+                            <canvas id="ibThumb" title="Colors are sampled from this image" aria-label="Source image"></canvas>
+                            <button class="addBtn" id="ibAddImage" type="button" title="Paint from a new image" aria-label="Paint from a new image">+</button>
                         </div>
                         <div class="sliders" id="ibColorSliders"></div>
                     </div>
@@ -96,11 +84,9 @@
                     <div class="group">
                         <span class="groupLabel">Background</span>
                         <div class="optRow" id="optBg" role="radiogroup" aria-label="Background">
-                            <button class="opt pill" data-val="white" role="radio">White</button>
-                            <button class="opt pill" data-val="black" role="radio">Black</button>
-                            <label class="opt pill swatchOpt" data-val="custom" role="radio" title="Pick a background color" aria-label="Custom background color">
-                                <input type="color" id="ibBgColor" value="#f3e9d8">
-                            </label>
+                            <button class="opt pill swatchOpt" data-val="white" role="radio" title="White" aria-label="White"><span class="dot" style="--c:#ffffff"></span></button>
+                            <button class="opt pill swatchOpt" data-val="gray" role="radio" title="Gray" aria-label="Gray"><span class="dot" style="--c:#808080"></span></button>
+                            <button class="opt pill swatchOpt" data-val="black" role="radio" title="Black" aria-label="Black"><span class="dot" style="--c:#000000"></span></button>
                         </div>
                     </div>
                 </div>
@@ -157,10 +143,6 @@
                             <button class="dlBtn" id="ibSvg" type="button">Export SVG</button>
                             <button class="dlBtn" id="ibPng" type="button">Export PNG</button>
                         </div>
-                        <div class="row">
-                            <button class="mini" id="ibSave" type="button">Save project</button>
-                            <button class="mini" id="ibOpen" type="button">Open project</button>
-                        </div>
                     </div>
 
                     <div id="ibDockBar">
@@ -172,6 +154,6 @@
         </div>
     </main>
 
-    <script type="module" src="inertia.js?v=7"></script>
+    <script type="module" src="inertia.js?v=11"></script>
 </body>
 </html>
