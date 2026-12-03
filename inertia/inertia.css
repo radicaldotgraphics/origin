@@ -472,7 +472,9 @@ body {
 
 /* Export: label and readout stacked on the left, the dropdown centered beside them */
 #ibExportPanel .selectRow { margin-top: 0; }
-#ibExportPanel .selectRow + .selectRow { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
-#ibExportPanel .selectRow + .sliders { margin-top: 24px; }
 .selectText { display: flex; flex-direction: column; gap: 3px; }
 .selectText .note { margin-top: 0; }
+
+/* Export: outline weight first, then a PNG section and an SVG section, each with its button */
+#ibExportPanel .exportSection { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
+#ibExportPanel .exportSection .dlBtn { display: block; width: 100%; margin-top: 12px; }
