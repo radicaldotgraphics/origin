@@ -482,3 +482,9 @@ body {
 /* Export: outline weight first, then a PNG section and an SVG section, each with its button */
 #ibExportPanel .exportSection { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
 #ibExportPanel .exportSection .dlBtn { display: block; width: 100%; margin-top: 12px; }
+
+/* Keep room for the scrollbar at all times, so opening a panel (which makes the
+   column scroll) never shifts its contents; the dock bar reserves the same room
+   to stay lined up with them. */
+#ibSettings, .dockPanel, #ibDockBar { scrollbar-gutter: stable; scrollbar-width: thin; }
+#ibDockBar { overflow: hidden; }
