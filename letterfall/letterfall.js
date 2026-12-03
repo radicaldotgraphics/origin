@@ -774,11 +774,13 @@ function startLoop() {
     lastT = performance.now();
     acc = 0;
     raf = requestAnimationFrame(frame);
+    logoSync();
 }
 
 function stopLoop() {
     cancelAnimationFrame(raf);
     raf = 0;
+    logoSync();
 }
 
 function frame(now) {
@@ -797,6 +799,7 @@ function frame(now) {
     perf.draw += performance.now() - t0;
     perf.frames++;
     if (phase === 'falling' || drag) raf = requestAnimationFrame(frame);
+    else logoSync();
 }
 
 let stepCount = 0;
@@ -1409,7 +1412,72 @@ fit();
 rebuild();
 
 // For checking the page from the console or a test.
-window.letterfall = { upright, state, get phase() { return phase; }, get items() { return items; }, get fontSize() { return fontSize; }, drop, shake, compose, measure, perf: () => { const r = { stepMs: (perf.step / perf.steps).toFixed(1), drawMs: (perf.draw / perf.frames).toFixed(1), steps: perf.steps, simTime: simTime.toFixed(1), live: items.filter((i) => i.live && !i.frozen).length, frozen: items.filter((i) => i.frozen).length, asleep: items.filter((i) => i.live && !i.frozen && i.body.isSleeping()).length, waiting: items.filter((i) => !i.live).length, lastRelease: lastRelease.toFixed(1), colliders: world.colliders.len() }; perf.step = perf.steps = perf.draw = perf.frames = 0; return r; } };
+/* ── logo ──────────────────────────────────────────────────────────── */
+
+/* The site's Lottie mark, as on /qrcode. Loaded last so it never delays the
+   poster, and the static mark stays until the animation is on screen. It holds
+   still while the letters fall, so the physics has the main thread to itself,
+   and plays on once they settle. */
+let logoAnim = null;
+let logoForce = false; // debug: keep it playing through the fall
+
+function logoSync() {
+    if (!logoAnim) return;
+    const busy = !!raf && !logoForce;
+    if (busy && !logoAnim.isPaused) logoAnim.pause();
+    else if (!busy && logoAnim.isPaused && !document.hidden) logoAnim.play();
+}
+
+document.addEventListener('visibilitychange', () => {
+    if (!logoAnim) return;
+    if (document.hidden) logoAnim.pause(); else logoSync();
+});
+
+/** True when a layer paints with the lavender accent rather than the ink colour. */
+function isAccentLayer(layer) {
+    let accent = false;
+    (function walk(node) {
+        if (accent || !node || typeof node !== 'object') return;
+        if (Array.isArray(node)) { node.forEach(walk); return; }
+        if (node.ty === 'fl' && node.c && Array.isArray(node.c.k)) {
+            const [r, g, b] = node.c.k;
+            if (r + g + b > 1.5) accent = true;
+        }
+        Object.values(node).forEach(walk);
+    })(layer);
+    return accent;
+}
+
+function initLogo() {
+    const host = $('lfMarkAnim');
+    const mark = $('lfMark');
+    if (!host || !mark || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    Promise.all([
+        import('./vendor/lottie-light.js'),
+        fetch(new URL('../data.json', import.meta.url)).then((r) => {
+            if (!r.ok) throw new Error(`data.json ${r.status}`);
+            return r.json();
+        }),
+    ]).then(([{ default: lottie }, data]) => {
+        data.layers = data.layers.filter((l) => !isAccentLayer(l));
+        const anim = lottie.loadAnimation({
+            container: host,
+            renderer: 'svg',
+            loop: true,
+            autoplay: false,
+            animationData: data,
+            rendererSettings: { viewBoxSize: '191 271 1607 452', preserveAspectRatio: 'xMidYMid meet' },
+        });
+        anim.addEventListener('DOMLoaded', () => {
+            mark.classList.add('animated');
+            logoAnim = anim;
+            logoSync();
+        });
+    }).catch(() => { /* the static mark stands in */ });
+}
+initLogo();
+
+window.letterfall = { upright, logo: { get anim() { return logoAnim; }, set force(v) { logoForce = v; logoSync(); } }, state, get phase() { return phase; }, get items() { return items; }, get fontSize() { return fontSize; }, drop, shake, compose, measure, perf: () => { const r = { stepMs: (perf.step / perf.steps).toFixed(1), drawMs: (perf.draw / perf.frames).toFixed(1), steps: perf.steps, simTime: simTime.toFixed(1), live: items.filter((i) => i.live && !i.frozen).length, frozen: items.filter((i) => i.frozen).length, asleep: items.filter((i) => i.live && !i.frozen && i.body.isSleeping()).length, waiting: items.filter((i) => !i.live).length, lastRelease: lastRelease.toFixed(1), colliders: world.colliders.len() }; perf.step = perf.steps = perf.draw = perf.frames = 0; return r; } };
 
 /** Share of the pile area the settled letters cover, by column heights. */
 function measure() {
