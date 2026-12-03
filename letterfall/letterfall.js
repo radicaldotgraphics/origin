@@ -815,6 +815,7 @@ function step() {
         if (!waiting) lastRelease = Math.max(lastRelease, simTime);
     }
     if (drag && drag.kind === 'body') pull(drag);
+    keepUpright();
     const t0 = performance.now();
     world.step();
     perf.step += performance.now() - t0;
@@ -837,7 +838,8 @@ function step() {
         // stay quick. It still holds up whatever lands on it.
         // "Still" is relative to the letter: a tenth of its size per second... or less.
         it.still = speed < Math.max(5, fontSize * 0.6) ? it.still + dt : 0;
-        if (it.still > 0.4 && !(drag && drag.item === it)) freeze(it); else moving++;
+        // A letter past the tilt limit is still being leant back: give it longer before it sets.
+        if (it.still > (it.tilted ? 0.8 : 0.4) && !(drag && drag.item === it)) freeze(it); else moving++;
     }
     // A big pile can keep one letter jittering for ever, so call it settled
     // once everything is slow.
@@ -845,6 +847,40 @@ function step() {
     const since = simTime - lastRelease;
     if (!moving || maxV < 6 || (since > 10 && maxV < 25) || since > 20) quiet += dt; else quiet = 0;
     if (quiet > 0.6 || !moving) settle();
+}
+
+/* Letters tip freely up to TILT either way from upright. Past it, turning
+   further gets harder the further they go (spin away from upright is damped
+   and a gentle torque leans them back), so most land readable, yet a hard
+   enough knock can still lay one on its side. */
+const TILT = (65 * Math.PI) / 180;
+const TILT_RAMP = (10 * Math.PI) / 180; // over this much more, resistance reaches full
+const upright = { damp: 0.5, lean: 4, ramp: TILT_RAMP };
+
+function keepUpright() {
+    // Torque that would tip a letter-sized block over, as an angular acceleration: ~6g/h.
+    const tip = (6 * GRAVITY / ppm) / (fontSize * 0.75 / ppm);
+    for (const it of items) {
+        if (!it.live || it.frozen) continue;
+        const b = it.body;
+        let a = b.rotation() % (2 * Math.PI);
+        if (a > Math.PI) a -= 2 * Math.PI;
+        if (a < -Math.PI) a += 2 * Math.PI;
+        const over = Math.abs(a) - TILT;
+        it.tilted = over > 0;
+        if (over <= 0) { it.overT = 0; continue; }
+        // A letter wedged past the limit for a while is let be, rather than fought for ever.
+        it.overT = (it.overT || 0) + STEP;
+        const giveUp = Math.max(0, 1 - Math.max(0, it.overT - 1) / 1);
+        if (!giveUp) { it.tilted = false; continue; }
+        const r = Math.min(1, over / upright.ramp) * giveUp; // 0 at the limit, 1 once well past it
+        const away = Math.sign(a);
+        const w = b.angvel();
+        // Turning further over: damp hard. Turning back: leave it be.
+        if (w * away > 0) b.setAngvel(w * (1 - upright.damp * r), false);
+        // And a lean back toward upright, growing with the overshoot.
+        b.applyTorqueImpulse(-away * b.principalInertia() * upright.lean * tip * r * STEP, true);
+    }
 }
 
 function freeze(it) {
@@ -1367,7 +1403,7 @@ fit();
 rebuild();
 
 // For checking the page from the console or a test.
-window.letterfall = { state, get phase() { return phase; }, get items() { return items; }, get fontSize() { return fontSize; }, drop, shake, compose, measure, perf: () => { const r = { stepMs: (perf.step / perf.steps).toFixed(1), drawMs: (perf.draw / perf.frames).toFixed(1), steps: perf.steps, simTime: simTime.toFixed(1), live: items.filter((i) => i.live && !i.frozen).length, frozen: items.filter((i) => i.frozen).length, asleep: items.filter((i) => i.live && !i.frozen && i.body.isSleeping()).length, waiting: items.filter((i) => !i.live).length, lastRelease: lastRelease.toFixed(1), colliders: world.colliders.len() }; perf.step = perf.steps = perf.draw = perf.frames = 0; return r; } };
+window.letterfall = { upright, state, get phase() { return phase; }, get items() { return items; }, get fontSize() { return fontSize; }, drop, shake, compose, measure, perf: () => { const r = { stepMs: (perf.step / perf.steps).toFixed(1), drawMs: (perf.draw / perf.frames).toFixed(1), steps: perf.steps, simTime: simTime.toFixed(1), live: items.filter((i) => i.live && !i.frozen).length, frozen: items.filter((i) => i.frozen).length, asleep: items.filter((i) => i.live && !i.frozen && i.body.isSleeping()).length, waiting: items.filter((i) => !i.live).length, lastRelease: lastRelease.toFixed(1), colliders: world.colliders.len() }; perf.step = perf.steps = perf.draw = perf.frames = 0; return r; } };
 
 /** Share of the pile area the settled letters cover, by column heights. */
 function measure() {
