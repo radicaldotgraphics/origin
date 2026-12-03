@@ -39,7 +39,7 @@ const SOURCE_VIEW = 0.15;  // the source image shows faintly under the paint
 const BACKGROUNDS = { white: '#ffffff', gray: '#808080', black: '#000000' };
 
 const COLOR_SLIDERS = [
-    { key: 'alpha', label: 'Fill opacity', min: 0, max: 1, step: 0.01 },
+    { key: 'alpha', label: 'Opacity', min: 0, max: 1, step: 0.01 },
 ];
 
 const LAYER_SLIDERS = [
@@ -47,7 +47,7 @@ const LAYER_SLIDERS = [
 ];
 
 const EXPORT_SLIDERS = [
-    { key: 'weight', label: 'Edge line weight on export', min: 0.05, max: 2, step: 0.05 },
+    { key: 'weight', label: 'Edge line weight on export', values: [0, 0.5, 1, 2] },
 ];
 
 const PRESETS = {
@@ -138,7 +138,7 @@ function drawSegments(ctx, buf, from, to, weight = 1) {
             ctx.closePath();
             ctx.fill();
         }
-        if (d[o + 19] > 0) {
+        if (d[o + 19] > 0 && weight > 0) {
             ctx.strokeStyle = `rgba(${d[o + 16] | 0},${d[o + 17] | 0},${d[o + 18] | 0},${d[o + 19]})`;
             ctx.lineWidth = d[o + 20] * weight;
             ctx.beginPath();
@@ -214,7 +214,10 @@ function switchActive(fn) {
     renderLayerList();
 }
 
+const MAX_LAYERS = 4;
+
 function addLayer(props) {
+    if (layers.length >= MAX_LAYERS) { notify(`${MAX_LAYERS} layers is the most a painting can have.`); return null; }
     const layer = makeLayer(props);
     switchActive(() => {
         layers.splice(active + 1, 0, layer);
@@ -303,21 +306,47 @@ function colorField() {
     return c;
 }
 
-function loadImageFile(file) {
-    if (!file || !file.type.startsWith('image/')) return;
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-        // On an empty painting, the document takes the image's proportions.
-        if (totalSegments() === 0) {
-            const a = img.width / img.height;
-            if (a >= 1) { doc.w = DOC_LONG; doc.h = Math.round(DOC_LONG / a); }
-            else { doc.h = DOC_LONG; doc.w = Math.round(DOC_LONG * a); }
-            layout();
+// HEIC: Safari decodes it itself; elsewhere a decoder (~3 MB) loads the first
+// time one is opened. The CSP build avoids eval, which some hosts block.
+const HEIC_DECODER = 'https://cdn.jsdelivr.net/npm/heic-to@1.6.7/dist/csp/heic-to.js';
+const isHeic = (f) => /^image\/hei[cf]/.test(f.type) || /\.hei[cf]$/i.test(f.name);
+const isImageFile = (f) => f && (f.type.startsWith('image/') || isHeic(f));
+
+function decodeImage(blob) {
+    return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(blob);
+        const img = new Image();
+        img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('decode failed')); };
+        img.src = url;
+    });
+}
+
+async function loadImageFile(file) {
+    if (!isImageFile(file)) return;
+    let img;
+    try {
+        img = await decodeImage(file);
+    } catch {
+        if (!isHeic(file)) { notify('That image could not be opened.'); return; }
+        notify('Converting HEIC image…');
+        try {
+            const { heicTo } = await import(HEIC_DECODER);
+            img = await decodeImage(await heicTo({ blob: file, type: 'image/jpeg', quality: 0.95 }));
+            notify('');
+        } catch {
+            notify('That HEIC image could not be converted.');
+            return;
         }
-        buildSampleMap(img);
-    };
-    img.src = url;
+    }
+    // On an empty painting, the document takes the image's proportions.
+    if (totalSegments() === 0) {
+        const a = img.width / img.height;
+        if (a >= 1) { doc.w = DOC_LONG; doc.h = Math.round(DOC_LONG / a); }
+        else { doc.h = DOC_LONG; doc.w = Math.round(DOC_LONG * a); }
+        layout();
+    }
+    buildSampleMap(img);
 }
 
 // ── Brush ───────────────────────────────────────────────────────────────────
@@ -642,12 +671,22 @@ function buildSliders(container, defs, get, set) {
         const out = document.createElement('output');
         const input = document.createElement('input');
         input.type = 'range';
-        input.min = def.min; input.max = def.max; input.step = def.step;
-        const show = () => { out.textContent = fmtNum(+input.value, def.step); };
-        input.addEventListener('input', () => { set(def.key, +input.value); show(); });
+        // A slider with `values` snaps between those stops; its position is the index.
+        const vals = def.values;
+        if (vals) { input.min = 0; input.max = vals.length - 1; input.step = 1; }
+        else { input.min = def.min; input.max = def.max; input.step = def.step; }
+        const value = () => (vals ? vals[+input.value] : +input.value);
+        const show = () => { out.textContent = vals ? String(value()) : fmtNum(value(), def.step); };
+        input.addEventListener('input', () => { set(def.key, value()); show(); });
         wrap.append(name, out, input);
         container.append(wrap);
-        inputs[def.key] = { input, name, wrap, sync: () => { input.value = get(def.key); show(); } };
+        const place = (v) => {
+            if (!vals) return v;
+            let best = 0;
+            vals.forEach((x, i) => { if (Math.abs(x - v) < Math.abs(vals[best] - v)) best = i; });
+            return best;
+        };
+        inputs[def.key] = { input, name, wrap, sync: () => { input.value = place(get(def.key)); show(); } };
         inputs[def.key].sync();
     }
     return inputs;
@@ -755,10 +794,10 @@ dockBtns.forEach((btn) => btn.addEventListener('click', () => {
     });
 }));
 
-$('ibBlend').addEventListener('change', (e) => {
+const syncBlend = bindOpts('optBlend', () => layers[active]?.blend, (v) => {
     const l = layers[active];
     if (!l) return;
-    l.blend = e.target.value;
+    l.blend = v;
     applyLayerStyle(l);
 });
 
@@ -800,7 +839,32 @@ function renderLayerList() {
         const count = document.createElement('span');
         count.className = 'count';
         count.textContent = l.segs.count.toLocaleString();
-        li.append(eye, name, count);
+        // Trash shows on hover; the first click darkens the row under a
+        // "Click again" cover, and a click on the cover deletes the layer.
+        const trash = document.createElement('button');
+        trash.type = 'button';
+        trash.className = 'trash';
+        trash.title = 'Delete layer';
+        trash.setAttribute('aria-label', `Delete ${l.name}`);
+        trash.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M5.5 7l1 12.5a1.5 1.5 0 0 0 1.5 1.5h8a1.5 1.5 0 0 0 1.5-1.5L18.5 7M9 7V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        const confirm = document.createElement('button');
+        confirm.type = 'button';
+        confirm.className = 'confirmDelete';
+        confirm.textContent = 'Click again';
+        confirm.setAttribute('aria-label', `Click again to delete ${l.name}`);
+        let timer = 0;
+        trash.addEventListener('click', (e) => {
+            e.stopPropagation();
+            li.classList.add('confirming');
+            confirm.focus();
+            timer = setTimeout(() => li.classList.remove('confirming'), 2500);
+        });
+        confirm.addEventListener('click', (e) => {
+            e.stopPropagation();
+            clearTimeout(timer);
+            deleteLayer(l);
+        });
+        li.append(eye, name, count, trash, confirm);
         li.addEventListener('click', () => selectLayer(i));
         list.append(li);
     }
@@ -816,7 +880,8 @@ function syncLayerControls() {
     const l = layers[active];
     if (!l) return;
     layerInputs.opacity.sync();
-    $('ibBlend').value = l.blend;
+    syncBlend();
+    $('ibLayerAdd').disabled = layers.length >= MAX_LAYERS;
 }
 
 $('ibLayerAdd').addEventListener('click', () => addLayer());
@@ -869,14 +934,19 @@ armed($('ibReset'), () => layers.length > 1 || layers.some((l) => l.segs.count >
     afterEdit();
 });
 
-armed($('ibLayerDel'), () => layers[active]?.segs.count > 0, () => {
-    const l = layers[active];
-    if (!l) return;
-    if (layers.length === 1) { l.segs = new SegBuffer(); redrawLayer(l); }
-    else { layers.splice(active, 1); active = Math.max(0, active - 1); mountLayers(); }
+// Delete a layer; the last one left is cleared instead, so there is always one.
+function deleteLayer(l) {
+    switchActive(() => {
+        const i = layers.indexOf(l);
+        if (i < 0) return;
+        if (layers.length === 1) { l.segs = new SegBuffer(); redrawLayer(l); return; }
+        layers.splice(i, 1);
+        if (i < active || active >= layers.length) active = Math.max(0, active - 1);
+        mountLayers();
+    });
     dropHistory(l);
     afterEdit();
-});
+}
 
 function dropHistory(layer) {
     for (const stack of [undoStack, redoStack]) {
@@ -923,7 +993,7 @@ sheet.addEventListener('drop', (e) => {
     e.preventDefault();
     const f = e.dataTransfer.files[0];
     if (!f) return;
-    if (f.type.startsWith('image/')) loadImageFile(f);
+    loadImageFile(f);
 });
 
 document.addEventListener('keydown', (e) => {
@@ -957,10 +1027,10 @@ function exportPlan() {
 
 function updateExportNote() {
     const p = exportPlan();
-    const parts = p.files > 1 ? `${p.files} SVG files, stacked in order, zipped` : 'one SVG file';
-    $('ibExportNote').textContent =
-        `${p.total.toLocaleString()} shapes · ${p.w.toLocaleString()} × ${p.h.toLocaleString()} px · ${parts}.` +
-        (p.files > 1 && layers.some((l) => l.visible && l.blend !== 'normal') ? ' Blend modes only mix within a file.' : '');
+    $('ibSizeNote').textContent = `${p.w.toLocaleString()} × ${p.h.toLocaleString()} px`;
+    const files = p.files > 1 ? `${p.files} SVG files, stacked in order` : '1 SVG file';
+    $('ibFilesNote').textContent = `${p.total.toLocaleString()} shapes · ${files}` +
+        (p.files > 1 && layers.some((l) => l.visible && l.blend !== 'normal') ? '. Blend modes only mix within a file.' : '');
 }
 ['ibScale', 'ibPerFile'].forEach((id) => $(id).addEventListener('change', updateExportNote));
 
@@ -987,7 +1057,6 @@ async function exportSVG() {
         parts = [];
         chunks = [];
         let head = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${p.w}" height="${p.h}" viewBox="0 0 ${doc.w} ${doc.h}">\n`;
-        if (fileIdx === 0 && $('ibExportPaper').checked) head += `<rect width="${doc.w}" height="${doc.h}" fill="${settings.paper}"/>\n`;
         parts.push(head);
         openLayer = null;
     };
@@ -1019,7 +1088,7 @@ async function exportSVG() {
             if (d[o + 15] > 0) {
                 parts.push(`<path d="${L}L${n2(d[o + 10])} ${n2(d[o + 11])}Q${n2(d[o + 8])} ${n2(d[o + 9])} ${n2(d[o + 6])} ${n2(d[o + 7])}Z" fill="#${hex2(d[o + 12])}${hex2(d[o + 13])}${hex2(d[o + 14])}" fill-opacity="${n3(d[o + 15])}"/>\n`);
             }
-            if (d[o + 19] > 0) {
+            if (d[o + 19] > 0 && weight > 0) {
                 parts.push(`<path d="${L}M${n2(d[o + 6])} ${n2(d[o + 7])}Q${n2(d[o + 8])} ${n2(d[o + 9])} ${n2(d[o + 10])} ${n2(d[o + 11])}" fill="none" stroke="#${hex2(d[o + 16])}${hex2(d[o + 17])}${hex2(d[o + 18])}" stroke-opacity="${n3(d[o + 19])}" stroke-width="${n3(d[o + 20] * weight)}"/>\n`);
             }
             inFile++;
@@ -1052,7 +1121,6 @@ async function exportPNG() {
         const c = document.createElement('canvas');
         c.width = w; c.height = h;
         const ctx = c.getContext('2d');
-        if ($('ibExportPaper').checked) { ctx.fillStyle = settings.paper; ctx.fillRect(0, 0, w, h); }
         ctx.setTransform(scale, 0, 0, scale, 0, 0);
         ctx.lineCap = 'butt';
         ctx.lineJoin = 'round';
