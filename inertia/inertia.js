@@ -52,7 +52,6 @@ const EXPORT_SLIDERS = [
 
 const PRESETS = {
     bands:  { bristles: 3,  spread: 90,  stiffness: 0.05, inertia: 0.92, variance: 0.5,  minWidth: 1,   maxWidth: 160, speedRef: 45, random: false, alpha: 0.75, hold: 3 },
-    nib:    { bristles: 1,  spread: 0,   stiffness: 0.08, inertia: 0.88, variance: 0,    minWidth: 6,   maxWidth: 140, speedRef: 40, random: false, alpha: 0.6,  hold: 5 },
     glass:  { bristles: 6,  spread: 140, stiffness: 0.03, inertia: 0.94, variance: 0.7,  minWidth: 0,   maxWidth: 260, speedRef: 60, random: false, alpha: 0.18, hold: 8 },
     loops:  { bristles: 4,  spread: 40,  stiffness: 0.04, inertia: 0.95, variance: 0.6,  minWidth: 0.5, maxWidth: 70,  speedRef: 35, random: true,  alpha: 0.7,  hold: 2 },
     hair:   { bristles: 12, spread: 60,  stiffness: 0.03, inertia: 0.94, variance: 0.9,  minWidth: 0.1, maxWidth: 3,   speedRef: 50, random: false, alpha: 0.6,  hold: 1 },
@@ -449,8 +448,8 @@ function step() {
         const wt = (settings.minWidth + (settings.maxWidth - settings.minWidth) * ease) * sc * press * b.ws;
         b.w += (wt - b.w) * 0.25;
 
-        // The nib turns with the stroke: it lies across the ribbon's own
-        // (smoothed) direction of travel.
+        // The ribbon's edges sit either side of its own smoothed direction
+        // of travel, so the shape turns with the stroke.
         if (speed > 0.15) {
             b.dx += (b.vx / speed - b.dx) * 0.35;
             b.dy += (b.vy / speed - b.dy) * 0.35;
