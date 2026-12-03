@@ -565,11 +565,14 @@ select.field {
 #lfFonts .opt.moreFonts:hover { background: var(--ink); color: var(--paper); }
 
 /* Show / hide details: an eye beside the section name. */
+/* Sits right after the word, with the chevron pushed to the far end. */
+.groupHead:has(.eye) { justify-content: flex-start; }
+.groupHead:has(.eye)::after { margin-left: auto; }
 .groupHead .eye {
-    margin: 0 14px 0 auto;
-    width: 32px;
-    height: 32px;
-    padding: 4px;
+    margin: 0 0 0 4px;
+    width: 26px;
+    height: 26px;
+    padding: 3px;
     border: 0;
     border-radius: 50%;
     background: transparent;
@@ -577,7 +580,7 @@ select.field {
     cursor: pointer;
 }
 .groupHead .eye:hover { background: #e4e4e4; }
-.groupHead .eye svg { width: 24px; height: 24px; display: block; }
+.groupHead .eye svg { width: 20px; height: 20px; display: block; }
 .groupHead .eye[aria-pressed="true"] .eyeShut,
 .groupHead .eye[aria-pressed="false"] .eyeOpen { display: none; }
 .groupHead .eye[aria-pressed="false"] { opacity: 0.5; }
