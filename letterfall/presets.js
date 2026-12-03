@@ -62,6 +62,7 @@ So long lives this, and this gives life to thee.`,
         id: 'humpty',
         name: 'Humpty',
         lines: ['Humpty Dumpty', 'Traditional', '1797'],
-        text: "Humpty Dumpty sat on a wall,\nHumpty Dumpty had a great fall.\nAll the king's horses and all the king's men\nCouldn't put Humpty together again.",
+        // As first printed, in Samuel Arnold's Juvenile Amusements (1797).
+        text: 'Humpty Dumpty sat on a wall,\nHumpty Dumpty had a great fall.\nFour-score Men and Four-score more,\nCould not make Humpty Dumpty where he was before.',
     },
 ];
