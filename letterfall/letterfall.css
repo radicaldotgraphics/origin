@@ -404,6 +404,9 @@ select.field {
 
 /* XS–XL size pills. */
 .opt.pill.size { min-width: 46px; padding: 0 12px; }
+/* XS–XL always on one line: five equal pills sharing the column. */
+#optSize { flex-wrap: nowrap; gap: 6px; }
+#optSize .opt.pill.size { flex: 1 1 0; min-width: 0; max-width: 56px; padding: 0; }
 
 /* Preset texts: a row of small pills above the text box. */
 .optRow.small { gap: 6px; margin-bottom: 12px; }
