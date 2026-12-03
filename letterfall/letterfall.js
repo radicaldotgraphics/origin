@@ -47,7 +47,7 @@ const DETAIL_SIZES = { s: 1, m: 1.3, l: 1.7 };
 const defaults = {
     text: PRESETS[0].text,
     preset: PRESETS[0].id,   // or 'last' for the person's own words
-    lastInput: '',
+    lastInput: 'One Two Three Four Five Six Seven Eight Nine Ten',
     upper: true,
     split: 'letters',
     font: 'anton',
@@ -122,6 +122,7 @@ function mergeSettings(base, saved) {
     // A font that has left the list (or a saved upload) falls back to the default.
     if (!FONTS.some((f) => f.id === out.font)) out.font = base.font;
     if (out.detailFont !== 'same' && !FONTS.some((f) => f.id === out.detailFont)) out.detailFont = base.detailFont;
+    if (!String(out.lastInput || '').trim()) out.lastInput = base.lastInput;
     // A preset that has gone keeps its words as Custom.
     if (out.preset !== 'last' && !PRESETS.some((p) => p.id === out.preset)) { out.preset = 'last'; out.lastInput = out.text; }
     if (!SIZES[out.size]) out.size = base.size;
