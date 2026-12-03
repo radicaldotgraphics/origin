@@ -813,7 +813,32 @@ function renderLayerList() {
         const count = document.createElement('span');
         count.className = 'count';
         count.textContent = l.segs.count.toLocaleString();
-        li.append(eye, name, count);
+        // Trash shows on hover; the first click darkens the row under a
+        // "Click again" cover, and a click on the cover deletes the layer.
+        const trash = document.createElement('button');
+        trash.type = 'button';
+        trash.className = 'trash';
+        trash.title = 'Delete layer';
+        trash.setAttribute('aria-label', `Delete ${l.name}`);
+        trash.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M5.5 7l1 12.5a1.5 1.5 0 0 0 1.5 1.5h8a1.5 1.5 0 0 0 1.5-1.5L18.5 7M9 7V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        const confirm = document.createElement('button');
+        confirm.type = 'button';
+        confirm.className = 'confirmDelete';
+        confirm.textContent = 'Click again';
+        confirm.setAttribute('aria-label', `Click again to delete ${l.name}`);
+        let timer = 0;
+        trash.addEventListener('click', (e) => {
+            e.stopPropagation();
+            li.classList.add('confirming');
+            confirm.focus();
+            timer = setTimeout(() => li.classList.remove('confirming'), 2500);
+        });
+        confirm.addEventListener('click', (e) => {
+            e.stopPropagation();
+            clearTimeout(timer);
+            deleteLayer(l);
+        });
+        li.append(eye, name, count, trash, confirm);
         li.addEventListener('click', () => selectLayer(i));
         list.append(li);
     }
@@ -883,14 +908,19 @@ armed($('ibReset'), () => layers.length > 1 || layers.some((l) => l.segs.count >
     afterEdit();
 });
 
-armed($('ibLayerDel'), () => layers[active]?.segs.count > 0, () => {
-    const l = layers[active];
-    if (!l) return;
-    if (layers.length === 1) { l.segs = new SegBuffer(); redrawLayer(l); }
-    else { layers.splice(active, 1); active = Math.max(0, active - 1); mountLayers(); }
+// Delete a layer; the last one left is cleared instead, so there is always one.
+function deleteLayer(l) {
+    switchActive(() => {
+        const i = layers.indexOf(l);
+        if (i < 0) return;
+        if (layers.length === 1) { l.segs = new SegBuffer(); redrawLayer(l); return; }
+        layers.splice(i, 1);
+        if (i < active || active >= layers.length) active = Math.max(0, active - 1);
+        mountLayers();
+    });
     dropHistory(l);
     afterEdit();
-});
+}
 
 function dropHistory(layer) {
     for (const stack of [undoStack, redoStack]) {

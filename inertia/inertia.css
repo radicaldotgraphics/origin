@@ -400,7 +400,7 @@ body {
 .addBtn:hover { border-color: var(--ink); }
 
 /* Export: the readouts sit just under the setting they describe */
-.selectRow + .note { margin-top: 6px; }
+.selectRow + .note { margin-top: 2px; }
 .note + .selectRow { margin-top: 14px; }
 .note + .sliders { margin-top: 14px; }
 
@@ -409,3 +409,44 @@ body {
 .opt.icon { width: 64px; height: 44px; padding: 0; border-radius: 8px; }
 .opt.icon svg { width: 48px; height: 31px; display: block; }
 #ibLayerAdd:disabled { opacity: 0.4; cursor: default; border-color: var(--line); }
+
+/* Layer rows: a trash icon on hover; its first click covers the row */
+#ibLayerList li { position: relative; }
+#ibLayerList .trash {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    margin: -4px -4px -4px 0;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: none;
+    color: var(--muted);
+    cursor: pointer;
+    opacity: 0;
+    transition: var(--ease);
+}
+#ibLayerList .trash svg { width: 16px; height: 16px; }
+#ibLayerList li:hover .trash,
+#ibLayerList .trash:focus-visible { opacity: 1; }
+#ibLayerList .trash:hover { color: var(--ink); background: #e4e4e4; }
+@media (hover: none) { #ibLayerList .trash { opacity: 1; } }
+
+#ibLayerList .confirmDelete {
+    position: absolute;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    background: rgba(0, 0, 0, 0.78);
+    color: var(--paper);
+    font-family: inherit;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+#ibLayerList li.confirming .confirmDelete { display: flex; }
