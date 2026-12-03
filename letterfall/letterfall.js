@@ -1150,7 +1150,7 @@ el.canvas.addEventListener('pointercancel', endDrag);
 function fileName(ext) {
     const base = (state.lines[0] || words().flat().slice(0, 4).join(' ') || 'letterfall')
         .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'letterfall';
-    return `${base}.${ext}`;
+    return `radical_graphics_${base}.${ext}`;
 }
 
 function download(blob, name) {
@@ -1166,9 +1166,10 @@ function download(blob, name) {
 const n2 = (v) => Math.round(v * 100) / 100;
 
 function exportSvg() {
+    // Always 1x: one poster unit to one pixel (1000 wide), whatever the screen or PNG size.
     const H = posterH();
     const out = [
-        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`,
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}px" height="${H}px">`,
         `<rect width="${W}" height="${H}" fill="${colors.bg}"/>`,
         '<g id="letters">',
     ];
