@@ -1040,8 +1040,8 @@ const n2 = (v) => String(Math.round(v * 100) / 100);
 const n3 = (v) => String(Math.round(v * 1000) / 1000);
 const hex2 = (v) => (v | 0).toString(16).padStart(2, '0');
 
-// Every download's name ends with this.
-const BRAND = '-radical_graphics';
+// Every download's name starts with this.
+const BRAND = 'radical_graphics_';
 
 // SVGs are vectors, so they always export at 1×; the size setting is for PNGs.
 async function exportSVG() {
@@ -1069,7 +1069,7 @@ async function exportSVG() {
         if (openLayer) parts.push('</g>\n');
         parts.push('</svg>\n');
         flush();
-        const name = p.files > 1 ? `inertia-${stamp}-part${String(fileIdx + 1).padStart(3, '0')}${BRAND}.svg` : `inertia-${stamp}${BRAND}.svg`;
+        const name = p.files > 1 ? `${BRAND}inertia-${stamp}-part${String(fileIdx + 1).padStart(3, '0')}.svg` : `${BRAND}inertia-${stamp}.svg`;
         files.push({ name, chunks });
         fileIdx++;
         inFile = 0;
@@ -1105,7 +1105,7 @@ async function exportSVG() {
     closeFile();
 
     if (files.length === 1) download(new Blob(files[0].chunks, { type: 'image/svg+xml' }), files[0].name);
-    else download(makeZip(files), `inertia-${stamp}-svg${BRAND}.zip`);
+    else download(makeZip(files), `${BRAND}inertia-${stamp}-svg.zip`);
     btn.textContent = 'Export SVG';
     btn.disabled = false;
 }
@@ -1140,7 +1140,7 @@ async function exportPNG() {
         }
         const blob = await new Promise((res) => c.toBlob(res, 'image/png'));
         if (!blob) throw new Error('The browser could not encode a PNG this large.');
-        download(blob, `inertia-${timestamp()}-${w}x${h}${BRAND}.png`);
+        download(blob, `${BRAND}inertia-${timestamp()}-${w}x${h}.png`);
         c.width = c.height = 1;
     } catch (err) {
         notify(err.message || String(err));
