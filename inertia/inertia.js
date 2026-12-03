@@ -27,10 +27,6 @@ const BRUSH_SLIDERS = [
     { key: 'inertia', label: 'Inertia', min: 0.5, max: 0.985, step: 0.005 },
 ];
 
-const NIB_SLIDERS = [
-    { key: 'nibAngle', label: 'Nib angle', min: 0, max: 180, step: 1 },
-];
-
 // Ribbon scale multiplies each preset's slow and fast widths and its spread.
 const SCALES = { xs: 0.25, s: 0.5, m: 1, l: 2, xl: 4 };
 const SCALE_ORDER = ['xs', 's', 'm', 'l', 'xl'];
@@ -55,11 +51,11 @@ const EXPORT_SLIDERS = [
 ];
 
 const PRESETS = {
-    bands:  { bristles: 3,  spread: 90,  stiffness: 0.05, inertia: 0.92, variance: 0.5,  minWidth: 1,   maxWidth: 160, speedRef: 45, nib: 'turn',  random: false, nibAngle: 30, alpha: 0.75, hold: 3 },
-    nib:    { bristles: 1,  spread: 0,   stiffness: 0.08, inertia: 0.88, variance: 0,    minWidth: 6,   maxWidth: 140, speedRef: 40, nib: 'fixed', random: false, nibAngle: 35, alpha: 0.6,  hold: 5 },
-    glass:  { bristles: 6,  spread: 140, stiffness: 0.03, inertia: 0.94, variance: 0.7,  minWidth: 0,   maxWidth: 260, speedRef: 60, nib: 'turn',  random: false, nibAngle: 30, alpha: 0.18, hold: 8 },
-    loops:  { bristles: 4,  spread: 40,  stiffness: 0.04, inertia: 0.95, variance: 0.6,  minWidth: 0.5, maxWidth: 70,  speedRef: 35, nib: 'turn',  random: true,  nibAngle: 30, alpha: 0.7,  hold: 2 },
-    hair:   { bristles: 12, spread: 60,  stiffness: 0.03, inertia: 0.94, variance: 0.9,  minWidth: 0.1, maxWidth: 3,   speedRef: 50, nib: 'turn',  random: false, nibAngle: 30, alpha: 0.6,  hold: 1 },
+    bands:  { bristles: 3,  spread: 90,  stiffness: 0.05, inertia: 0.92, variance: 0.5,  minWidth: 1,   maxWidth: 160, speedRef: 45, random: false, alpha: 0.75, hold: 3 },
+    nib:    { bristles: 1,  spread: 0,   stiffness: 0.08, inertia: 0.88, variance: 0,    minWidth: 6,   maxWidth: 140, speedRef: 40, random: false, alpha: 0.6,  hold: 5 },
+    glass:  { bristles: 6,  spread: 140, stiffness: 0.03, inertia: 0.94, variance: 0.7,  minWidth: 0,   maxWidth: 260, speedRef: 60, random: false, alpha: 0.18, hold: 8 },
+    loops:  { bristles: 4,  spread: 40,  stiffness: 0.04, inertia: 0.95, variance: 0.6,  minWidth: 0.5, maxWidth: 70,  speedRef: 35, random: true,  alpha: 0.7,  hold: 2 },
+    hair:   { bristles: 12, spread: 60,  stiffness: 0.03, inertia: 0.94, variance: 0.9,  minWidth: 0.1, maxWidth: 3,   speedRef: 50, random: false, alpha: 0.6,  hold: 1 },
 };
 
 const settings = {
@@ -453,21 +449,15 @@ function step() {
         const wt = (settings.minWidth + (settings.maxWidth - settings.minWidth) * ease) * sc * press * b.ws;
         b.w += (wt - b.w) * 0.25;
 
-        // The nib: across the ribbon's own direction of travel, or at a fixed angle
-        // (calligraphy: the shape thins when it moves along the nib).
-        let nx, ny;
-        if (settings.nib === 'fixed') {
-            const a = settings.nibAngle * Math.PI / 180;
-            nx = Math.cos(a); ny = Math.sin(a);
-        } else {
-            if (speed > 0.15) {
-                b.dx += (b.vx / speed - b.dx) * 0.35;
-                b.dy += (b.vy / speed - b.dy) * 0.35;
-                const n = Math.hypot(b.dx, b.dy) || 1;
-                b.dx /= n; b.dy /= n;
-            }
-            nx = -b.dy; ny = b.dx;
+        // The nib turns with the stroke: it lies across the ribbon's own
+        // (smoothed) direction of travel.
+        if (speed > 0.15) {
+            b.dx += (b.vx / speed - b.dx) * 0.35;
+            b.dy += (b.vy / speed - b.dy) * 0.35;
+            const n = Math.hypot(b.dx, b.dy) || 1;
+            b.dx /= n; b.dy /= n;
         }
+        const nx = -b.dy, ny = b.dx;
         const hw = b.w / 2;
         const lx = b.x + nx * hw, ly = b.y + ny * hw;
         const rx = b.x - nx * hw, ry = b.y - ny * hw;
@@ -694,13 +684,6 @@ randomInput.addEventListener('change', () => {
 });
 syncRandom();
 
-const nibInputs = buildSliders($('ibNibSliders'), NIB_SLIDERS, (k) => settings[k], (k, v) => {
-    settings[k] = v;
-    settings.preset = '';
-    syncPreset();
-    saveSettings();
-});
-
 const colorInputs = buildSliders($('ibColorSliders'), COLOR_SLIDERS, (k) => settings[k], (k, v) => {
     settings[k] = v;
     settings.preset = ''; syncPreset();
@@ -724,26 +707,11 @@ const syncPreset = bindOpts('optPreset', () => settings.preset, (v) => {
     settings.preset = v;
     Object.values(brushInputs).forEach((i) => i.sync());
     Object.values(colorInputs).forEach((i) => i.sync());
-    nibInputs.nibAngle.sync();
     syncRandom();
-    syncNib();
     makeBristles();
     resetBristles();
     saveSettings();
 });
-
-const syncNibOpts = bindOpts('optNib', () => settings.nib, (v) => {
-    settings.nib = v;
-    settings.preset = '';
-    syncPreset();
-    syncNib();
-    saveSettings();
-});
-function syncNib() {
-    syncNibOpts();
-    $('ibNibSliders').hidden = settings.nib !== 'fixed';
-}
-syncNib();
 
 const syncScale = bindOpts('optScale', () => settings.scale, (v) => {
     settings.scale = v;
@@ -948,7 +916,7 @@ function toggleAuto() {
 
 function updateButtons() { /* undo and redo live on the keyboard only */ }
 
-// Drag and drop: images become the color source, .json files open as projects.
+// Drag and drop: an image becomes the color source.
 ['dragenter', 'dragover'].forEach((t) => sheet.addEventListener(t, (e) => { e.preventDefault(); sheet.classList.add('dragging'); }));
 ['dragleave', 'drop'].forEach((t) => sheet.addEventListener(t, () => sheet.classList.remove('dragging')));
 sheet.addEventListener('drop', (e) => {
@@ -956,7 +924,6 @@ sheet.addEventListener('drop', (e) => {
     const f = e.dataTransfer.files[0];
     if (!f) return;
     if (f.type.startsWith('image/')) loadImageFile(f);
-    else if (f.name.endsWith('.json')) openProject(f);
 });
 
 document.addEventListener('keydown', (e) => {
@@ -1215,83 +1182,6 @@ function makeZip(files) {
     end.setUint32(16, offset, true);
     return new Blob([...out, ...central, end], { type: 'application/zip' });
 }
-
-// ── Projects ────────────────────────────────────────────────────────────────
-
-function toBase64(bytes) {
-    let s = '';
-    for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-    return btoa(s);
-}
-
-function fromBase64(str) {
-    const s = atob(str);
-    const u = new Uint8Array(s.length);
-    for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
-    return u;
-}
-
-function sourceDataURL() {
-    if (!sample.image) return null;
-    const img = sample.image;
-    const k = Math.min(1, 2400 / Math.max(img.width, img.height));
-    const c = document.createElement('canvas');
-    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    return c.toDataURL('image/jpeg', 0.9);
-}
-
-function saveProject() {
-    const proj = {
-        app: 'radical-inertia-brush',
-        version: 2,
-        doc: { w: doc.w, h: doc.h },
-        paper: settings.paper,
-        active,
-        source: sourceDataURL(),
-        layers: layers.map((l) => ({
-            name: l.name, visible: l.visible, opacity: l.opacity, blend: l.blend,
-            segs: toBase64(new Uint8Array(l.segs.data.buffer, 0, l.segs.count * STRIDE * 4)),
-        })),
-    };
-    download(new Blob([JSON.stringify(proj)], { type: 'application/json' }), `inertia-${timestamp()}.json`);
-}
-
-async function openProject(file) {
-    try {
-        const proj = JSON.parse(await file.text());
-        if (proj.app !== 'radical-inertia-brush') throw new Error('That file is not an Inertia project.');
-        if (proj.version !== 2) throw new Error('That project was saved by an older version of the brush, which drew lines rather than shapes.');
-        if (brush.painting) endStroke();
-        doc.w = proj.doc.w; doc.h = proj.doc.h;
-        settings.paper = proj.paper || '#ffffff';
-        applyPaper();
-        layout();
-        layers = proj.layers.map((pl) => {
-            const l = makeLayer(pl);
-            const bytes = fromBase64(pl.segs);
-            l.segs.append(new Float32Array(bytes.buffer, 0, bytes.length / 4));
-            return l;
-        });
-        if (!layers.length) layers.push(makeLayer());
-        active = Math.min(layers.length - 1, proj.active || 0);
-        mountLayers();
-        layers.forEach(redrawLayer);
-        undoStack.length = 0; redoStack.length = 0;
-        if (proj.source) {
-            const img = new Image();
-            img.onload = () => buildSampleMap(img);
-            img.src = proj.source;
-        }
-        afterEdit();
-    } catch (err) {
-        notify(err.message || 'Could not open that project.');
-    }
-}
-
-$('ibSave').addEventListener('click', saveProject);
-armed($('ibOpen'), () => totalSegments() > 0, () => $('ibProjectFile').click());
-$('ibProjectFile').addEventListener('change', (e) => { if (e.target.files[0]) openProject(e.target.files[0]); e.target.value = ''; });
 
 window.addEventListener('beforeunload', (e) => {
     if (undoStack.length) { e.preventDefault(); e.returnValue = ''; }

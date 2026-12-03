@@ -11,7 +11,7 @@
     <title>Inertia — Radical Graphics</title>
     <link rel="icon" href="/favicon.ico">
     <link rel="stylesheet" href="https://use.typekit.net/tok0jjl.css">
-    <link rel="stylesheet" href="inertia.css?v=7">
+    <link rel="stylesheet" href="inertia.css?v=8">
 </head>
 
 <body>
@@ -44,7 +44,6 @@
                 <div id="ibStatus" role="status"></div>
                 <div id="ibHint">Drag to paint &middot; A autopilot &middot; [ ] ribbon scale &middot; H hide source &middot; N new layer &middot; Ctrl/Cmd+Z undo</div>
                 <input type="file" id="ibImageFile" accept="image/*" hidden>
-                <input type="file" id="ibProjectFile" accept=".json,application/json" hidden>
             </section>
 
             <section id="ibControls">
@@ -68,13 +67,6 @@
                             <button class="opt pill" data-val="l" role="radio">L</button>
                             <button class="opt pill" data-val="xl" role="radio">XL</button>
                         </div>
-
-                        <span class="groupLabel">Nib</span>
-                        <div class="optRow" id="optNib" role="radiogroup" aria-label="Nib">
-                            <button class="opt pill" data-val="turn" role="radio">Turns with stroke</button>
-                            <button class="opt pill" data-val="fixed" role="radio">Fixed angle</button>
-                        </div>
-                        <div class="sliders" id="ibNibSliders"></div>
 
                         <span class="groupLabel">Brush</span>
                         <div class="sliders" id="ibBrushSliders"></div>
@@ -157,10 +149,6 @@
                             <button class="dlBtn" id="ibSvg" type="button">Export SVG</button>
                             <button class="dlBtn" id="ibPng" type="button">Export PNG</button>
                         </div>
-                        <div class="row">
-                            <button class="mini" id="ibSave" type="button">Save project</button>
-                            <button class="mini" id="ibOpen" type="button">Open project</button>
-                        </div>
                     </div>
 
                     <div id="ibDockBar">
@@ -172,6 +160,6 @@
         </div>
     </main>
 
-    <script type="module" src="inertia.js?v=7"></script>
+    <script type="module" src="inertia.js?v=8"></script>
 </body>
 </html>
