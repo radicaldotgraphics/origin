@@ -407,8 +407,26 @@ body {
 
 /* Blend: icon buttons */
 .blendLabel { margin-top: 18px; }
-.opt.icon { width: 64px; height: 44px; padding: 0; border-radius: 8px; }
-.opt.icon svg { width: 48px; height: 31px; display: block; }
+/* Blend: the tile carries the pill styling; the label sits under it. */
+.opt.icon { flex-direction: column; gap: 6px; padding: 0; background: none; border: none; box-shadow: none; font-family: inherit; }
+.opt.icon .glyph {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 33px;
+    border-radius: 6px;
+    background: #f2f2f2;
+    border: 1px solid transparent;
+    transition: var(--ease);
+}
+.opt.icon svg { width: 36px; height: 23px; display: block; }
+.opt.icon:hover { background: none; }
+.opt.icon:hover .glyph { background: #e4e4e4; }
+.opt.icon[aria-checked="true"] { background: none; box-shadow: none; }
+.opt.icon[aria-checked="true"] .glyph { background: var(--paper); border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.opt.icon .lbl { font-size: 10px; letter-spacing: 0.04em; color: var(--muted); }
+.opt.icon[aria-checked="true"] .lbl { color: var(--ink); }
 #ibLayerAdd:disabled { opacity: 0.4; cursor: default; border-color: var(--line); }
 
 /* Layer rows: a trash icon on hover; its first click covers the row */
