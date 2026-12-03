@@ -306,21 +306,47 @@ function colorField() {
     return c;
 }
 
-function loadImageFile(file) {
-    if (!file || !file.type.startsWith('image/')) return;
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-        // On an empty painting, the document takes the image's proportions.
-        if (totalSegments() === 0) {
-            const a = img.width / img.height;
-            if (a >= 1) { doc.w = DOC_LONG; doc.h = Math.round(DOC_LONG / a); }
-            else { doc.h = DOC_LONG; doc.w = Math.round(DOC_LONG * a); }
-            layout();
+// HEIC: Safari decodes it itself; elsewhere a decoder (~3 MB) loads the first
+// time one is opened. The CSP build avoids eval, which some hosts block.
+const HEIC_DECODER = 'https://cdn.jsdelivr.net/npm/heic-to@1.6.7/dist/csp/heic-to.js';
+const isHeic = (f) => /^image\/hei[cf]/.test(f.type) || /\.hei[cf]$/i.test(f.name);
+const isImageFile = (f) => f && (f.type.startsWith('image/') || isHeic(f));
+
+function decodeImage(blob) {
+    return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(blob);
+        const img = new Image();
+        img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('decode failed')); };
+        img.src = url;
+    });
+}
+
+async function loadImageFile(file) {
+    if (!isImageFile(file)) return;
+    let img;
+    try {
+        img = await decodeImage(file);
+    } catch {
+        if (!isHeic(file)) { notify('That image could not be opened.'); return; }
+        notify('Converting HEIC image…');
+        try {
+            const { heicTo } = await import(HEIC_DECODER);
+            img = await decodeImage(await heicTo({ blob: file, type: 'image/jpeg', quality: 0.95 }));
+            notify('');
+        } catch {
+            notify('That HEIC image could not be converted.');
+            return;
         }
-        buildSampleMap(img);
-    };
-    img.src = url;
+    }
+    // On an empty painting, the document takes the image's proportions.
+    if (totalSegments() === 0) {
+        const a = img.width / img.height;
+        if (a >= 1) { doc.w = DOC_LONG; doc.h = Math.round(DOC_LONG / a); }
+        else { doc.h = DOC_LONG; doc.w = Math.round(DOC_LONG * a); }
+        layout();
+    }
+    buildSampleMap(img);
 }
 
 // ── Brush ───────────────────────────────────────────────────────────────────
@@ -967,7 +993,7 @@ sheet.addEventListener('drop', (e) => {
     e.preventDefault();
     const f = e.dataTransfer.files[0];
     if (!f) return;
-    if (f.type.startsWith('image/')) loadImageFile(f);
+    loadImageFile(f);
 });
 
 document.addEventListener('keydown', (e) => {
