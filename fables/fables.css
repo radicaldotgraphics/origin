@@ -1,0 +1,253 @@
+/* AIsop's Fables — radical.graphics/fables */
+
+:root {
+    --night: #0b0a0d;
+    --text: #f4ede0;
+    --dim: rgba(244, 237, 224, 0.6);
+    --amber: #ffb347;
+    --pad: clamp(18px, 3.2vw, 40px);
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: var(--night);
+    color: var(--text);
+    font-family: field-gothic-wide, sans-serif;
+    font-size: 0.9em;
+    -webkit-font-smoothing: antialiased;
+}
+
+#fbCanvas { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; }
+
+/* ── Header ─────────────────────────────────────────────── */
+
+#fbHead {
+    position: fixed;
+    top: max(var(--pad), env(safe-area-inset-top));
+    left: var(--pad);
+    right: var(--pad);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+#fbMark { line-height: 0; color: inherit; transition: opacity 0.3s; }
+#fbMark:hover { opacity: 0.55; }
+#fbLogo { height: 26px; width: auto; fill: var(--text); display: block; }
+
+#fbChapter {
+    font-size: 10px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--dim);
+}
+
+/* ── Story text ─────────────────────────────────────────── */
+
+#fbStory {
+    position: fixed;
+    left: var(--pad);
+    bottom: calc(max(var(--pad), env(safe-area-inset-bottom)) + 64px);
+    width: min(560px, calc(100vw - var(--pad) * 2));
+    text-shadow: 0 2px 24px rgba(0, 0, 0, 0.9);
+}
+
+#fbStory > * { transition: opacity 0.6s ease, transform 0.6s ease; }
+#fbStory.out > * { opacity: 0; transform: translateY(8px); }
+
+#fbKicker {
+    font-size: 10px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--amber);
+    margin-bottom: 14px;
+    min-height: 1em;
+}
+
+#fbLine {
+    margin: 0;
+    font-family: field-gothic-compact, sans-serif;
+    font-weight: 700;
+    font-size: clamp(26px, 3.6vw, 46px);
+    line-height: 1.08;
+    letter-spacing: 0.005em;
+}
+
+#fbLine.title { font-size: clamp(44px, 7vw, 92px); line-height: 0.95; }
+
+#fbSub {
+    margin: 14px 0 0;
+    font-size: 13px;
+    line-height: 1.65;
+    letter-spacing: 0.03em;
+    color: var(--dim);
+    max-width: 34em;
+}
+
+#fbSub em { font-style: normal; color: var(--text); }
+
+/* ── Ask ─────────────────────────────────────────────────── */
+
+#fbAsk {
+    margin-top: 20px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+#fbQ {
+    flex: 1 1 240px;
+    min-width: 0;
+    height: 44px;
+    padding: 0 16px;
+    border-radius: 99px;
+    border: 1px solid rgba(244, 237, 224, 0.35);
+    background: rgba(11, 10, 13, 0.7);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    letter-spacing: 0.02em;
+}
+
+#fbQ:focus { outline: none; border-color: var(--amber); }
+
+#fbAsk button, #fbChips button, #fbNav button {
+    height: 44px;
+    padding: 0 20px;
+    border-radius: 99px;
+    border: 1px solid var(--text);
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    transition: all 0.3s;
+}
+
+#fbAsk > button:hover, #fbNav button:hover:not(:disabled) { background: var(--text); color: var(--night); }
+
+#fbChips { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px; }
+
+#fbChips button {
+    height: 30px;
+    padding: 0 12px;
+    font-size: 11px;
+    letter-spacing: 0.03em;
+    border-color: rgba(244, 237, 224, 0.25);
+    color: var(--dim);
+}
+
+#fbChips button:hover { border-color: var(--amber); color: var(--text); }
+
+/* ── The mask's answer and its odds ─────────────────────── */
+
+#fbSpeech, #fbOdds {
+    position: fixed;
+    right: var(--pad);
+    width: min(340px, 40vw);
+    padding: 18px 20px;
+    border-radius: 14px;
+    background: rgba(20, 17, 22, 0.72);
+    border: 1px solid rgba(244, 237, 224, 0.12);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+
+#fbSpeech { top: calc(max(var(--pad), env(safe-area-inset-top)) + 54px); }
+#fbOdds { top: calc(max(var(--pad), env(safe-area-inset-top)) + 54px + var(--speechH, 160px) + 12px); }
+
+.who {
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--amber);
+    margin-bottom: 10px;
+}
+
+#fbAnswer {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.6;
+    letter-spacing: 0.02em;
+    min-height: 3em;
+}
+
+#fbAnswer .caret {
+    display: inline-block;
+    width: 7px;
+    height: 1em;
+    margin-left: 2px;
+    background: var(--amber);
+    vertical-align: -2px;
+    animation: fbBlink 0.9s steps(2) infinite;
+}
+
+@keyframes fbBlink { 50% { opacity: 0; } }
+
+#fbBars { list-style: none; margin: 0; padding: 0; }
+
+#fbBars li {
+    display: grid;
+    grid-template-columns: 84px 1fr 38px;
+    gap: 10px;
+    align-items: center;
+    padding: 4px 0;
+    font-size: 12px;
+    letter-spacing: 0.02em;
+    color: var(--dim);
+}
+
+#fbBars li.pick { color: var(--text); }
+#fbBars .bar { height: 6px; border-radius: 3px; background: rgba(244, 237, 224, 0.12); overflow: hidden; }
+#fbBars .bar i { display: block; height: 100%; background: rgba(244, 237, 224, 0.45); transition: width 0.15s; }
+#fbBars li.pick .bar i { background: var(--amber); }
+#fbBars .pct { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ── Words inside the hollow mask ───────────────────────── */
+
+#fbWords { position: fixed; inset: 0; pointer-events: none; }
+
+#fbWords span {
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    color: var(--amber);
+    white-space: nowrap;
+    text-shadow: 0 0 10px rgba(255, 179, 71, 0.8);
+    transition: opacity 0.8s;
+}
+
+/* ── Nav ─────────────────────────────────────────────────── */
+
+#fbNav {
+    position: fixed;
+    left: var(--pad);
+    right: var(--pad);
+    bottom: max(var(--pad), env(safe-area-inset-bottom));
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+#fbDots { display: flex; gap: 6px; margin-right: auto; }
+#fbDots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(244, 237, 224, 0.25); transition: all 0.4s; }
+#fbDots i.on { background: var(--amber); width: 20px; border-radius: 3px; }
+
+#fbBack { width: 44px; padding: 0 !important; }
+#fbBack:disabled, #fbNext:disabled { opacity: 0.3; cursor: default; }
+
+@media (max-width: 760px) {
+    #fbSpeech, #fbOdds { left: var(--pad); right: var(--pad); width: auto; padding: 14px 16px; }
+    #fbOdds { display: none; }
+    #fbAnswer { font-size: 13px; }
+    #fbLine { font-size: clamp(24px, 6.4vw, 34px); }
+    #fbStory { bottom: calc(max(var(--pad), env(safe-area-inset-bottom)) + 60px); }
+}
