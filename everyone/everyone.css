@@ -1,0 +1,261 @@
+/* Everyone — radical.graphics/everyone
+   A fixed full-screen canvas under a fixed HUD; the page itself is just a
+   tall empty scroller that drives time. */
+
+:root {
+    --night: #07080c;
+    --text: #f2efe8;
+    --dim: rgba(242, 239, 232, 0.55);
+    --live: #ffcc80;
+    --you: #ff4d6d;
+    --pad: clamp(18px, 3vw, 36px);
+}
+
+* { box-sizing: border-box; }
+
+[hidden] { display: none !important; }
+
+html { background: var(--night); }
+
+body {
+    margin: 0;
+    font-family: field-gothic-wide, sans-serif;
+    font-size: 0.9em;
+    color: var(--text);
+    background: var(--night);
+    -webkit-font-smoothing: antialiased;
+}
+
+#evCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    height: 100lvh;
+    display: block;
+}
+
+#evScroll { height: 1600vh; }
+
+#evHud {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    padding: var(--pad);
+    padding-top: max(var(--pad), env(safe-area-inset-top));
+    padding-bottom: max(var(--pad), env(safe-area-inset-bottom));
+}
+
+/* ── Header ─────────────────────────────────────────────── */
+
+#evHead {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+#evMark { pointer-events: auto; line-height: 0; color: inherit; transition: opacity 0.3s; }
+#evMark:hover { opacity: 0.55; }
+#evLogo { height: 30px; width: auto; fill: var(--text); display: block; }
+
+#evTitle {
+    margin: 0;
+    font-family: field-gothic-compact, sans-serif;
+    font-weight: 700;
+    font-size: 20px;
+    letter-spacing: 0.02em;
+}
+
+/* ── Find yourself ───────────────────────────────────────── */
+
+#evFind {
+    position: absolute;
+    top: max(var(--pad), env(safe-area-inset-top));
+    right: var(--pad);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    pointer-events: auto;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--dim);
+}
+
+#evYear {
+    width: 86px;
+    height: 36px;
+    padding: 0 12px;
+    border: 1px solid rgba(242, 239, 232, 0.35);
+    border-radius: 99px;
+    background: rgba(7, 8, 12, 0.6);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    letter-spacing: 0.04em;
+    text-align: center;
+    -moz-appearance: textfield;
+}
+
+#evYear::-webkit-outer-spin-button,
+#evYear::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+#evYear:focus { outline: none; border-color: var(--you); }
+
+/* ── Intro ───────────────────────────────────────────────── */
+
+#evIntro {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: min(560px, 86vw);
+    text-align: center;
+    transition: opacity 0.6s;
+}
+
+#evIntro p { margin: 0 0 12px; color: var(--dim); font-size: 13px; letter-spacing: 0.04em; line-height: 1.6; }
+
+#evIntro .big {
+    font-family: field-gothic-compact, sans-serif;
+    font-weight: 700;
+    font-size: clamp(30px, 5vw, 56px);
+    line-height: 1.05;
+    color: var(--text);
+    margin-bottom: 18px;
+}
+
+#evIntro .hint {
+    margin-top: 28px;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    animation: evNudge 2.4s ease-in-out infinite;
+}
+
+@keyframes evNudge {
+    0%, 100% { transform: translateY(0); opacity: 0.5; }
+    50% { transform: translateY(6px); opacity: 1; }
+}
+
+/* ── You marker ──────────────────────────────────────────── */
+
+#evYou {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 0;
+    height: 0;
+}
+
+#evYou i {
+    position: absolute;
+    left: -11px;
+    top: -11px;
+    width: 22px;
+    height: 22px;
+    border: 1.5px solid var(--you);
+    border-radius: 50%;
+    box-shadow: 0 0 12px rgba(255, 77, 109, 0.8);
+    animation: evPulse 1.8s ease-in-out infinite;
+}
+
+#evYou span {
+    position: absolute;
+    left: 16px;
+    top: -26px;
+    padding: 3px 8px;
+    border-radius: 99px;
+    background: var(--you);
+    color: #fff;
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+}
+
+@keyframes evPulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.35); }
+}
+
+/* ── Foot: date, caption, stats ──────────────────────────── */
+
+#evFoot {
+    position: absolute;
+    left: var(--pad);
+    right: var(--pad);
+    bottom: calc(max(var(--pad), env(safe-area-inset-bottom)) + 22px);
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 32px;
+    transition: opacity 0.6s;
+}
+
+#evStory { max-width: 30em; }
+
+#evDate {
+    font-family: field-gothic-compact, sans-serif;
+    font-weight: 700;
+    font-size: clamp(38px, 6vw, 76px);
+    line-height: 1;
+    letter-spacing: 0.01em;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 2px 20px rgba(0, 0, 0, 0.8);
+}
+
+#evCaption {
+    margin: 12px 0 0;
+    font-size: 13px;
+    line-height: 1.6;
+    letter-spacing: 0.03em;
+    color: rgba(242, 239, 232, 0.82);
+    min-height: 3.2em;
+    text-shadow: 0 1px 12px rgba(0, 0, 0, 0.9);
+    transition: opacity 0.35s;
+}
+
+#evCaption.fade { opacity: 0; }
+#evCaption b { color: var(--live); font-weight: 400; }
+#evCaption em { color: var(--you); font-style: normal; }
+
+#evStats {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 1px 12px rgba(0, 0, 0, 0.9);
+}
+
+#evStats dt {
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--dim);
+}
+
+#evStats dd { margin: 2px 0 0; font-size: 18px; letter-spacing: 0.02em; }
+#evStats .live dd, #evAlive { color: var(--live); }
+
+#evSource {
+    position: absolute;
+    left: var(--pad);
+    right: var(--pad);
+    bottom: max(calc(var(--pad) - 8px), env(safe-area-inset-bottom));
+    margin: 0;
+    font-size: 9px;
+    letter-spacing: 0.06em;
+    color: rgba(242, 239, 232, 0.32);
+}
+
+.quiet #evFoot { opacity: 0; }
+
+@media (max-width: 640px) {
+    #evTitle { display: none; }
+    #evFoot { flex-direction: column; align-items: stretch; gap: 14px; }
+    #evStats { flex-direction: row; justify-content: space-between; text-align: left; }
+    #evStats dd { font-size: 15px; }
+    #evCaption { font-size: 12px; }
+    #evSource { font-size: 8px; }
+}
