@@ -1,0 +1,190 @@
+/* Sketchpad — radical.graphics/sketchpad */
+
+:root {
+    --ink: #000;
+    --paper: #fff;
+    --muted: #767676;
+    --line: #d8d8d8;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: var(--paper);
+    font-family: field-gothic-wide, sans-serif;
+    font-size: 0.9em;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior: none;
+}
+
+#skCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    display: block;
+    touch-action: none;
+    cursor: crosshair;
+}
+
+/* ── Header ─────────────────────────────────────────────── */
+
+#skHead {
+    position: fixed;
+    top: max(18px, env(safe-area-inset-top));
+    left: 20px;
+    right: 20px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    pointer-events: none;
+}
+
+#skMark { pointer-events: auto; line-height: 0; color: inherit; transition: opacity 0.3s; }
+#skMark:hover { opacity: 0.55; }
+#skLogo { height: 26px; width: auto; display: block; }
+
+#skTitle {
+    margin: 0;
+    font-family: field-gothic-compact, sans-serif;
+    font-weight: 700;
+    font-size: 18px;
+    letter-spacing: 0.02em;
+}
+
+#skStatus {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    background: rgba(255, 255, 255, 0.85);
+    padding: 6px 12px;
+    border-radius: 99px;
+}
+
+#skStatus i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #bbb;
+}
+
+#skStatus.live i { background: #18c26b; box-shadow: 0 0 0 3px rgba(24, 194, 107, 0.18); }
+#skStatus.solo i { background: #f0a030; }
+
+/* ── Toolbar ────────────────────────────────────────────── */
+
+#skBar {
+    position: fixed;
+    left: 50%;
+    bottom: max(20px, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 99px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+}
+
+#skColors, #skSizes { display: flex; gap: 6px; }
+
+.sw {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid rgba(0, 0, 0, 0.15);
+    cursor: pointer;
+    transition: transform 0.2s;
+}
+
+.sw[aria-checked="true"] { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--ink); }
+.sw:hover { transform: scale(1.1); }
+
+.sz {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid transparent;
+    background: #f2f2f2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.sz b { display: block; border-radius: 50%; background: var(--ink); }
+.sz[aria-checked="true"] { background: var(--paper); border-color: var(--ink); }
+
+.sep { width: 1px; height: 22px; background: var(--line); }
+
+#skSave {
+    height: 32px;
+    padding: 0 14px;
+    border-radius: 99px;
+    border: 1px solid var(--ink);
+    background: var(--paper);
+    font: inherit;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    transition: all 0.3s;
+}
+
+#skSave:hover { background: var(--ink); color: var(--paper); }
+
+#skHint {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(max(20px, env(safe-area-inset-bottom)) + 62px);
+    margin: 0;
+    text-align: center;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    pointer-events: none;
+    transition: opacity 0.8s;
+}
+
+#skHint.gone { opacity: 0; }
+
+/* ── Other people's cursors ─────────────────────────────── */
+
+#skCursors { position: fixed; inset: 0; pointer-events: none; }
+
+.cur {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 10px;
+    height: 10px;
+    margin: -5px 0 0 -5px;
+    border-radius: 50%;
+    border: 2px solid currentColor;
+    transition: opacity 0.6s;
+}
+
+.cur.idle { opacity: 0; }
+
+@media (max-width: 560px) {
+    #skTitle { display: none; }
+    #skBar { gap: 5px; padding: 6px 7px; max-width: calc(100vw - 16px); }
+    #skColors, #skSizes { gap: 4px; }
+    .sw { width: 20px; height: 20px; }
+    .sz { width: 26px; height: 26px; }
+    .sep { height: 18px; }
+    #skSave { height: 26px; padding: 0 9px; font-size: 10px; letter-spacing: 0.04em; }
+}
