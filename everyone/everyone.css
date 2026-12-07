@@ -1,0 +1,446 @@
+/* Everyone — radical.graphics/everyone
+   A dashboard over a fixed full-screen canvas. The grid lays out the header,
+   the chart area (#evPlot, which the canvas draws into), the readout panel and
+   the footer strip; the page itself is a tall empty scroller that drives time.
+   Colours come from a poline palette that JS writes into --c-* below. One
+   typeface throughout, field-gothic-wide, with weight doing the hierarchy. */
+
+:root {
+    --night: #0e0f11;
+    --card: rgba(255, 255, 255, 0.045);
+    --text: #f4f1fa;
+    --dim: rgba(244, 241, 250, 0.55);
+    --you: #f4f1ea;
+    --pad: clamp(16px, 2.6vw, 34px);
+    /* fallbacks; replaced from the poline palette on load */
+    --c-new: #3f9aa6;
+    --c-alive: #e0825a;
+    --c-born: #e3b44c;
+    --c-hero0: #e9b45a;
+    --c-hero1: #d9674a;
+}
+
+* { box-sizing: border-box; }
+
+[hidden] { display: none !important; }
+
+html { background: var(--night); }
+
+body {
+    margin: 0;
+    font-family: field-gothic-wide, sans-serif;
+    font-size: 0.9em;
+    color: var(--text);
+    background: var(--night);
+    -webkit-font-smoothing: antialiased;
+}
+
+#evCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    display: block;
+}
+
+#evScroll { height: 1600vh; }
+
+/* ── Grid ────────────────────────────────────────────────── */
+
+#evHud {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(250px, 24vw, 320px);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+        "head head"
+        "main panel"
+        "foot foot";
+    gap: 22px 28px;
+    padding: var(--pad);
+    padding-top: max(var(--pad), env(safe-area-inset-top));
+    padding-bottom: max(var(--pad), env(safe-area-inset-bottom));
+}
+
+/* ── Header ─────────────────────────────────────────────── */
+
+#evHead {
+    grid-area: head;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+}
+
+#evMark { pointer-events: auto; line-height: 0; color: inherit; transition: opacity 0.3s; }
+#evMark:hover { opacity: 0.55; }
+#evLogo { height: 26px; width: auto; fill: var(--text); display: block; }
+
+#evMarkAnim {
+    display: none;
+    height: 26px;
+    aspect-ratio: 1607 / 452; /* the artwork's own bounds */
+}
+
+/* Once the animation is live it replaces the static mark, recoloured for the
+   dark page. */
+#evMark.animated #evLogo { display: none; }
+#evMark.animated #evMarkAnim { display: block; }
+#evMarkAnim svg { display: block; width: 100%; height: 100%; }
+#evMarkAnim path { fill: var(--text); }
+
+#evTitle {
+    margin: 0;
+    font-family: field-gothic-wide, sans-serif;
+    font-weight: 700;
+    font-size: clamp(28px, 3.4vw, 44px);
+    line-height: 1;
+    letter-spacing: 0.01em;
+}
+
+#evYear {
+    margin-left: auto;
+    pointer-events: auto;
+    width: 160px;
+    height: 34px;
+    padding: 0 12px;
+    border: 1px solid rgba(244, 241, 250, 0.3);
+    border-radius: 99px;
+    background: rgba(14, 15, 17, 0.6);
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+    letter-spacing: 0.02em;
+    text-align: center;
+    -moz-appearance: textfield;
+}
+
+#evYear::placeholder { color: var(--dim); }
+
+#evYear::-webkit-outer-spin-button,
+#evYear::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+#evYear:focus { outline: none; border-color: var(--you); }
+
+/* ── Chart ───────────────────────────────────────────────── */
+
+#evMain {
+    grid-area: main;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-height: 0;
+    padding: 18px 20px 0;
+    border-radius: 6px;
+    background: var(--card);
+}
+
+#evChartHead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+#evLegend {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    gap: 18px;
+    font-size: 12px;
+    letter-spacing: 0.02em;
+    color: var(--dim);
+}
+
+#evLegend li { display: flex; align-items: center; gap: 7px; }
+#evLegend li::before { content: ''; width: 9px; height: 9px; border-radius: 50%; }
+#evLegend .alive::before { background: var(--c-alive); }
+#evLegend .new::before { background: var(--c-new); border-radius: 2px; }
+#evLegend .born::before { background: var(--c-born); }
+
+/* the canvas draws the chart into this box */
+#evPlot { flex: 1 1 auto; min-height: 120px; }
+
+/* the year, riding the playhead */
+#evTag {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transform: translate(-50%, -100%);
+    padding: 4px 9px;
+    border-radius: 99px;
+    background: var(--text);
+    color: var(--night);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    transition: opacity 0.6s;
+}
+
+/* paused: a nudge beside the playhead that there's more to scroll */
+#evMore {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    letter-spacing: 0.02em;
+    color: var(--dim);
+    white-space: nowrap;
+    opacity: 0;
+    transform: translateX(-4px);
+    transition: opacity 0.4s, transform 0.4s;
+}
+
+#evMore i {
+    width: 7px;
+    height: 7px;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: rotate(-45deg);
+}
+
+.paused #evMore { opacity: 1; transform: none; }
+.paused #evMore i { animation: evPoke 1.6s ease-in-out infinite; }
+.paused #evTag { animation: evBreathe 2.4s ease-in-out infinite; }
+.quiet #evMore, .done #evMore { opacity: 0; }
+
+@keyframes evPoke {
+    0%, 100% { translate: 0 0; }
+    50% { translate: 4px 0; }
+}
+
+@keyframes evBreathe {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(244, 241, 234, 0.35); }
+    50% { box-shadow: 0 0 0 6px rgba(244, 241, 234, 0); }
+}
+
+/* ── Panel ───────────────────────────────────────────────── */
+
+#evPanel {
+    grid-area: panel;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+    transition: opacity 0.6s;
+}
+
+#evHero {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 10px;
+    min-height: 130px;
+    flex: 1 1 auto;
+    max-height: 210px;
+    padding: 16px 18px;
+    border-radius: 6px;
+    background: linear-gradient(140deg, var(--c-hero0), var(--c-hero1));
+}
+
+#evDate {
+    display: block;
+    width: 100%;
+    overflow: hidden;
+    font-family: field-gothic-wide, sans-serif;
+    font-weight: 700;
+    font-size: clamp(30px, 3.3vw, 46px);
+    line-height: 1;
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: #16110c;
+}
+
+.tile {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 4px;
+    padding: 12px 18px 14px;
+    border-radius: 6px;
+    background: var(--card);
+}
+
+.tile p { margin: 0; line-height: 1.2; }
+
+.tile b {
+    display: block;
+    overflow: hidden;
+    font-family: field-gothic-wide, sans-serif;
+    font-weight: 700;
+    font-size: clamp(18px, 1.7vw, 24px);
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.tile span { font-size: 12px; letter-spacing: 0.02em; color: var(--dim); }
+
+.tile.alive b { color: var(--c-alive); }
+.tile.new b { color: var(--c-new); }
+.tile.born b { color: var(--c-born); }
+
+/* each value against where it ends up in 2026 */
+.meter {
+    display: block;
+    height: 4px;
+    margin-top: 4px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+}
+
+.meter em { display: block; height: 100%; width: 0; border-radius: 2px; }
+.tile.alive .meter em { background: var(--c-alive); }
+.tile.new .meter em { background: var(--c-new); }
+.tile.born .meter em { background: var(--c-born); }
+
+#evRing {
+    display: grid;
+    grid-template-columns: 74px 1fr;
+    grid-template-rows: auto auto;
+    align-items: center;
+    column-gap: 14px;
+    padding: 12px 18px;
+    border-radius: 6px;
+    background: var(--card);
+    position: relative;
+}
+
+#evRing svg { grid-row: 1 / 3; width: 74px; height: 74px; transform: rotate(-90deg); }
+#evRing circle { fill: none; stroke-width: 7; }
+#evRing .track { stroke: rgba(255, 255, 255, 0.08); }
+#evRing .arc { stroke: var(--c-alive); stroke-linecap: round; stroke-dasharray: 0 100; }
+
+#evPct {
+    position: absolute;
+    left: 18px;
+    width: 74px;
+    top: 50%;
+    transform: translateY(-50%);
+    text-align: center;
+    font-family: field-gothic-wide, sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+}
+
+#evRing p { grid-column: 2; grid-row: 1 / 3; margin: 0; font-size: 12px; line-height: 1.5; letter-spacing: 0.02em; color: var(--dim); }
+
+/* ── Footer strip ────────────────────────────────────────── */
+
+#evFoot {
+    grid-area: foot;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(250px, 24vw, 320px);
+    gap: 28px;
+    align-items: center;
+    padding: 14px 20px;
+    border-radius: 6px;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--c-new) 48%, var(--night)), color-mix(in srgb, var(--c-new) 16%, var(--night)));
+}
+
+#evCaption {
+    margin: 0;
+    min-height: 3.2em;
+    font-size: 13px;
+    line-height: 1.6;
+    letter-spacing: 0.03em;
+    color: #fff;
+    transition: opacity 0.35s;
+}
+
+#evCaption.fade { opacity: 0; }
+#evCaption b { font-weight: 700; color: var(--c-born); }
+#evCaption em { font-style: normal; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+
+#evSource {
+    margin: 0;
+    font-size: 9px;
+    line-height: 1.5;
+    letter-spacing: 0.05em;
+    color: rgba(255, 255, 255, 0.7);
+}
+
+/* ── Intro ───────────────────────────────────────────────── */
+
+#evIntro {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: min(560px, 86vw);
+    padding: 28px;
+    text-align: center;
+    border-radius: 8px;
+    background: rgba(14, 15, 17, 0.88);
+    transition: opacity 0.6s;
+}
+
+#evIntro p { margin: 0 0 12px; color: var(--dim); font-size: 13px; letter-spacing: 0.04em; line-height: 1.6; }
+
+#evIntro .big {
+    font-family: field-gothic-wide, sans-serif;
+    font-weight: 700;
+    font-size: clamp(30px, 5vw, 56px);
+    line-height: 1.05;
+    color: var(--text);
+    margin-bottom: 18px;
+}
+
+#evIntro .hint {
+    margin: 22px 0 0;
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    animation: evNudge 2.4s ease-in-out infinite;
+}
+
+@keyframes evNudge {
+    0%, 100% { transform: translateY(0); opacity: 0.5; }
+    50% { transform: translateY(6px); opacity: 1; }
+}
+
+.quiet #evPanel, .quiet #evTag { opacity: 0.25; }
+
+/* ── Phone ───────────────────────────────────────────────── */
+
+@media (max-width: 760px) {
+    #evHud {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto auto minmax(0, 1fr) auto;
+        grid-template-areas: "head" "panel" "main" "foot";
+        gap: 12px;
+    }
+    #evLogo, #evMarkAnim { height: 20px; }
+    #evTitle { font-size: 22px; }
+    #evYear { width: 132px; height: 32px; padding: 0 8px; font-size: 11px; }
+    #evPanel {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+    }
+    #evHero {
+        grid-column: 1 / 4;
+        flex-direction: row;
+        align-items: center;
+        min-height: 0;
+        padding: 10px 14px;
+    }
+    #evDate { font-size: 28px; text-align: right; }
+    .tile { padding: 9px 10px 10px; }
+    .tile b { font-size: 14px; white-space: normal; }
+    .tile span { font-size: 10px; }
+    #evRing { display: none; }
+    #evMain { padding: 12px 12px 0; }
+    #evLegend { gap: 12px; font-size: 9px; }
+    #evFoot { grid-template-columns: 1fr; gap: 6px; padding: 12px 14px; }
+    #evCaption { font-size: 12px; min-height: 4.8em; }
+    #evSource { font-size: 8px; }
+}
