@@ -950,23 +950,27 @@ const sound = (() => {
     };
 })();
 
-// Start: hovering stops the underline's pulse where it is and eases it out to full width
-{
-    const start = $('aiStart'), line = start.querySelector('.line');
+// Begin and Continue: hovering stops the underline's pulse where it is and eases it in to full width
+for (const btn of [$('aiStart'), $('aiNext')]) {
+    const line = btn.querySelector('.line');
     let anim = null;
-    const ease = (to, ms, done) => {
+    const ease = (to, ms, easing, done) => {
         const from = new DOMMatrix(getComputedStyle(line).transform).a;
         anim?.cancel();
         line.classList.add('held');
         anim = line.animate([{ transform: `scaleX(${from})` }, { transform: `scaleX(${to})` }],
-            { duration: ms, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'forwards' });
+                { duration: ms, easing, fill: 'forwards' });
         if (done) anim.onfinish = done;
     };
-    start.addEventListener('pointerenter', () => ease(1, 900));
-    start.addEventListener('pointerleave', () => ease(0.03, 700, () => {
+    // hover overrides the pulse: ease in to full width; leaving eases back and resumes it
+    btn.addEventListener('pointerenter', () => ease(1, 450, 'cubic-bezier(0.55, 0, 1, 0.45)'));
+    btn.addEventListener('pointerleave', () => ease(0.03, 600, 'ease-in-out', () => {
         anim.cancel(); anim = null; line.classList.remove('held');
     }));
 }
+
+// the header's "Fables" goes back to the landing page (the title card)
+$('aiHome').addEventListener('click', () => { if (aboutOpen) closeAbout(); show(0); });
 
 const soundBtn = $('aiSound');
 soundBtn.addEventListener('click', () => {
@@ -999,8 +1003,7 @@ function setPhase(p) {
     if (p === 'watch' && fade >= 1) sceneT = 0;     // the push-in plays as the veil lifts
     if (p === 'read') { bubble.hidden = true; odds.hidden = true; }
     const last = beat === BEATS.length - 2;
-    nextBtn.querySelector('span').textContent = p === 'watch' && last ? 'The moral' : 'Continue';
-    nextBtn.classList.toggle('hint', beat === 1 && p === 'read');
+    nextBtn.querySelector('span').firstChild.nodeValue = p === 'watch' && last ? 'The moral' : 'Continue';
     backBtn.disabled = beat <= 1 && p === 'read' && !more;
     if (!b.card) progressEl.style.width = `${((beat - 1) * 2 + (p === 'watch' ? 2 : more ? 1.5 : 1)) / (STORY * 2) * 100}%`;
 }

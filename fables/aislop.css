@@ -63,8 +63,16 @@ button { font: inherit; color: inherit; cursor: pointer; }
     backdrop-filter: blur(6px);
     -webkit-backdrop-filter: blur(6px);
 }
+#aiMark a { display: inline-flex; color: inherit; transition: color 0.3s var(--ease); }
 #aiMark svg { height: 12px; width: auto; fill: currentColor; }
-#aiMark span::before { content: ':'; margin-right: 9px; opacity: 0.6; }
+/* "Fables": back to the landing page */
+#aiMark button {
+    padding: 0; border: 0; background: none;
+    font: inherit; letter-spacing: inherit; color: inherit;
+    transition: color 0.3s var(--ease);
+}
+#aiMark button::before { content: ':'; margin-right: 9px; opacity: 0.6; color: var(--cream); }
+#aiMark a:hover, #aiMark button:hover { color: var(--gold); }
 
 #aiSound {
     position: absolute; right: 22px; top: max(18px, env(safe-area-inset-top));
@@ -162,15 +170,16 @@ body.leaving #aiCard .title, body.leaving #aiCard .moral { opacity: 0; transform
     font: var(--t-label); letter-spacing: var(--track-label);
     color: var(--cream);
 }
-/* the same gold underline as Continue */
-#aiStart span { position: relative; }
-#aiStart .line {
+/* Underlined buttons (Begin, Continue): the gold line pulses all the time,
+   easing in and out; on hover aislop.js stops the pulse where it is and eases
+   the line in to full width, then hands back to the pulse on leave */
+#aiStart span, #aiNext span { position: relative; }
+#aiStart .line, #aiNext .line {
     position: absolute; left: 0; right: var(--track-label); bottom: -6px; height: 0.5px;
     background: var(--gold); transform-origin: center; transform: scaleX(0.03);
-    animation: hint 5.2s var(--ease) infinite;
+    animation: hint 5.2s ease-in-out infinite;
 }
-/* on hover aislop.js stops the pulse where it is and eases the line out to full width */
-#aiStart .line.held { animation: none; }
+#aiStart .line.held, #aiNext .line.held { animation: none; }
 
 /* ── Read, then watch ───────────────────────────────────────────────────── */
 
@@ -332,14 +341,6 @@ body.reading:not(.on-card) #aiRead { opacity: 1; transform: translate(-50%, -50%
 }
 #aiNav button:hover { color: var(--cream); }
 #aiNext { color: var(--cream) !important; }
-#aiNext span { position: relative; }
-#aiNext span::after {
-    content: ''; position: absolute; left: 0; right: var(--track-label); bottom: -6px; height: 0.5px;
-    background: var(--gold); transform-origin: center; transform: scaleX(0.03);
-    transition: transform 0.5s var(--ease);
-}
-#aiNext:hover span::after { transform: scaleX(1); }
-#aiNext.hint span::after { animation: hint 5.2s var(--ease) infinite; }
 @keyframes hint { 0%, 100% { transform: scaleX(0.03); } 50% { transform: scaleX(1); } }
 #aiBack[disabled] { opacity: 0; pointer-events: none; }
 
