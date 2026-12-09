@@ -104,6 +104,8 @@ const canvas = document.getElementById('aiCanvas');
 const ctx = canvas.getContext('2d');
 const PAD = 0.05;                       // layer overscan for parallax, each side
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// ?og: the share image (og.png) is a 1200x630 capture of the title card with the controls hidden
+if (new URLSearchParams(location.search).has('og')) document.documentElement.classList.add('og');
 let W = 0, H = 0, LW = 0, LH = 0, DPR = 1, LDPR = 1;
 
 function resize() {

@@ -520,3 +520,6 @@ body.about #aiNav, body.about #aiProgress, body.about #aiAboutOpen { opacity: 0;
     #aiAbout .logo { margin-bottom: 36px; }
     #aiAboutClose { right: 54px; }
 }
+
+/* ?og: the title card alone, for the 1200x630 share image (fables/og.png) */
+.og #aiHead, .og #aiAboutOpen, .og #aiNav, .og #aiProgress, .og #aiStart { display: none !important; }
