@@ -1,0 +1,12 @@
+{
+    "layers": {
+        "titleSky": "title-sky.webp",
+        "stageBack": "stage-back.webp",
+        "propsBack": "props-back.webp",
+        "askBack": "ask-back.webp",
+        "behindBack": "behind-back.webp"
+    },
+    "hide": ["curtains", "seats", "propsTable", "propsFg"],
+    "focus": { "titleSky": 0.5, "stageBack": 0.5, "propsBack": 0.57, "askBack": 0.62, "behindBack": 0.42 },
+    "baked": []
+}
