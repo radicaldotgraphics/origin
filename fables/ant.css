@@ -1,0 +1,8 @@
+/* AI-Slop's Fables, Chapter IV: The Ant and the Grasshopper — on top of
+   aislop.css. */
+
+/* About: the chapters are links */
+#aiAbout .chapters a { color: inherit; text-decoration: none; display: block; }
+#aiAbout .chapters a span { transition: color 0.3s var(--ease); }
+#aiAbout .chapters a:hover span { color: var(--gold); }
+#aiAbout .chapters .here small::after { content: ' · reading'; font-family: var(--fell); font-style: italic; letter-spacing: 0; text-transform: none; color: var(--cream-dim); }

@@ -6,6 +6,9 @@
    lean, a little bob. The light comes from the backdrop (sampled by the page),
    with the same warm-key / cool-rim sheen as the fox.
 
+   Chapter IV's ant and grasshopper are rigged the same way, with feelers (their
+   antennae) and the 'insect' habit; Chapter II's ram too, a pose per flock member.
+
    createModel(url, { follow, breath, bob }) → { ready(), box, render(t, o) }
    Units: height 1, feet at y = 0; `box` is the area the render covers. */
 
@@ -355,19 +358,35 @@ function modelBranch(spec, src) {
 //   habit: 'bird' (quick snaps of the head, now and then a double blink: the jay)
 //        | 'mammal' (a slow drifting head, slow single blinks: the wolf)
 //        | 'person' (looks left, then right, holding each, and blinks: the boy on watch)
+//        | 'insect' (small quick twitches of the head, cartoon blinks, now and then twice: Chapter IV)
 //   scowl: n  brows pressed into an angry V (the wolf; compiled out when absent)
+//   feelers: [{ root, lo: [x, y, z], hi: [x, y, z], r: [r0, r1], amp: [yaw, pitch], speed }]
+//        up to four antennae: what lies inside lo..hi bends round root, more the further
+//        it is from it (weight grows from r0 to r1), so each sways like a whip, not a stick;
+//        they idle on their own beats, flick now and then and lean toward the pointer
+//        (compiled out when absent). jaw: true makes one a mandible instead: still, until
+//        at random it opens (by amp) and snaps shut, now and then twice
+//   notHead: [{ lo, hi }] boxes kept out of the head's turn (a leg that reaches up beside it)
 function rigShader(sh, U, rig) {
     Object.assign(sh.uniforms, U);
+    const fl = (a) => a.map((k) => (+k).toFixed(4));
+    if (rig.notHead) rig = { ...rig, notHead: rig.notHead.map((b) => ({ lo: fl(b.lo), hi: fl(b.hi) })) };
     const head = `
         uniform mat4 uToN, uFromN;
         uniform vec3 uHeadRot, uEyeA, uEyeB, uHeadPivot;
         uniform float uBlink, uEyeR;
         uniform vec4 uNeck;
+        uniform vec2 uFeel[4];
         mat3 rdRot(vec3 a) {     // yaw, roll, pitch
             float cy = cos(a.x), sy = sin(a.x), cz = cos(a.y), sz = sin(a.y), cx = cos(a.z), sx = sin(a.z);
             return mat3(cy, 0., -sy, 0., 1., 0., sy, 0., cy) * mat3(cz, sz, 0., -sz, cz, 0., 0., 0., 1.) * mat3(1., 0., 0., 0., cx, sx, 0., -sx, cx);
         }
-        float rdHead(vec3 p) { return smoothstep(uNeck.x, uNeck.y, p.y) * smoothstep(uNeck.z, uNeck.w, p.z); }
+        float rdHead(vec3 p) {
+            float w = smoothstep(uNeck.x, uNeck.y, p.y) * smoothstep(uNeck.z, uNeck.w, p.z);${(rig.notHead || []).map((b) => `
+            { vec3 i = smoothstep(vec3(${b.lo.join(', ')}) - 0.02, vec3(${b.lo.join(', ')}) + 0.02, p) * (1. - smoothstep(vec3(${b.hi.join(', ')}) - 0.02, vec3(${b.hi.join(', ')}) + 0.02, p));
+              w *= 1. - i.x * i.y * i.z; }`).join('')}
+            return w;
+        }
         uniform float uTail;
         uniform vec3 uTailPivot, uTailCut;
         uniform vec3 uTailY;     // below y, r0, r1
@@ -395,6 +414,15 @@ function rigShader(sh, U, rig) {
                   float w = 1. - smoothstep(uEyeR, uEyeR * 1.9, length(p - E));
                   p.y = mix(p.y, E.y + (p.y - E.y) * 0.06, w * uBlink * ${(rig.squeeze ?? 1).toFixed(3)});
               }
+${rig?.feelers ? rig.feelers.map((f, i) => {
+        const v = (a) => `vec3(${a.map((k) => k.toFixed(4)).join(', ')})`;
+        return `
+              // feeler ${i}: bends round its root, more toward its tip
+              { vec3 R = ${v(f.root)}, lo = ${v(f.lo)}, hi = ${v(f.hi)}, d = p - R;
+                vec3 inB = smoothstep(lo - 0.015, lo + 0.015, p) * (1. - smoothstep(hi - 0.015, hi + 0.015, p));
+                float w = inB.x * inB.y * inB.z * smoothstep(${f.r[0].toFixed(4)}, ${f.r[1].toFixed(4)}, length(d));
+                if (w > 0.) p = mix(p, R + rdRot(vec3(uFeel[${i}].x, 0., uFeel[${i}].y)) * d, w); }`;
+    }).join('') : ''}
 ${rig?.scowl ? `
               // the scowl: each upper lid and brow pressed down toward the eye, hardest at the
               // inner corner, so the eyes slant into a V (squeezed, never folded, so no tearing)
@@ -488,12 +516,13 @@ export function createModel(url, opt = {}) {
     // reflect: keep the model's own metalness map and give it something to
     // reflect (a soft studio room, tinted by the backdrop's light). The jay's
     // blue wing patch is the only metal, so only it really shines.
-    const { follow = 0.25, breath = 0.008, bob = 0, sheenAmt = 1, reflect = false, envAmt = 0.18, branch = null, rig = null, grade = null, unlit = 0, anim = null } = opt;
+    const { follow = 0.25, breath = 0.008, bob = 0, sheenAmt = 1, reflect = false, envAmt = 0.18, branch = null, rig = null, grade = null, unlit = 0, anim = null, room = 1 } = opt;
     // grade: [r, g, b] multiplied into the model's colour (warms a model the night lights turn blue)
     // unlit: 0..1, how far the colour shows as painted rather than as the scene's lights make it
     let ready = false, renderer, scene, camera, pivot, hemi, key, rim, lamp, U, w = 0, h = 0;
     let yaw = null, lean = 0, lit = false;
     let mixer = null, clip = null;
+    const actions = new Map();      // name -> AnimationAction (setClip turns one on or off)
     // instances: one model drawn several times a frame (a flock), each with its own turn
     // and its own point in the clip (o.inst, o.phase); the mesh and textures are shared
     const yaws = new Map();
@@ -510,11 +539,16 @@ export function createModel(url, opt = {}) {
         try {
             await three();
             const gltf = await Loader.loadAsync(url), model = gltf.scene;
-            // anim: play one of the model's own clips (its name, or true for the first), looping
+            // anim: play the model's own clips, looping: a name, true for the first, or a list of
+            // names played together (the harvester's walk and arm, each on its own length)
             if (anim && gltf.animations.length) {
-                clip = gltf.animations.find((c) => c.name === anim) || gltf.animations[0];
+                const want = Array.isArray(anim) ? anim : [anim];
+                const clips = want.map((n) => gltf.animations.find((c) => c.name === n)).filter(Boolean);
+                if (!clips.length) clips.push(gltf.animations[0]);
                 mixer = new THREE.AnimationMixer(model);
-                mixer.clipAction(clip).play();
+                for (const c of clips) actions.set(c.name, mixer.clipAction(c));
+                for (const c of clips) actions.get(c.name).play();
+                clip = clips.length === 1 ? clips[0] : null;
                 mixer.setTime(0);
             }
             U = { uSheen: { value: sheenAmt }, uSheenKey: { value: new THREE.Color('#ffd49a') }, uSheenRim: { value: new THREE.Color('#7fc7c4') },
@@ -585,6 +619,7 @@ export function createModel(url, opt = {}) {
                     uTailCut: { value: new THREE.Vector3(...(rig.tail?.cut || [0, 0, -1])) },
                     uTailY: { value: new THREE.Vector3(rig.tail?.y ?? -1, ...(rig.tail?.r || [0, 0])) },
                     uGaze: { value: new THREE.Vector2() },
+                    uFeel: { value: [0, 1, 2, 3].map(() => new THREE.Vector2()) },
                 };
                 if (rig.iris?.lid) {
                     const a = mesh.geometry.getAttribute('position'), uv = mesh.geometry.getAttribute('uv'), v = new THREE.Vector3();
@@ -618,8 +653,10 @@ export function createModel(url, opt = {}) {
                 branchOne = branchMesh;
             }
             // the render box: wide enough for the model at any turn
-            const r = Math.hypot(s.x, s.z) / 2 / s.y * 1.04;
+            // room: more, for a model whose clips reach past its resting shape (the harvester's arm)
+            const r = Math.hypot(s.x, s.z) / 2 / s.y * 1.04 * room;
             box.x0 = -r; box.x1 = r; half = r;
+            if (room !== 1) box.y0 = -1.06 - (room - 1) * 0.6;
 
             scene = new THREE.Scene();
             scene.add(pivot);
@@ -678,7 +715,7 @@ export function createModel(url, opt = {}) {
             if (!inst) lean += (o.py * 0.04 - lean) * 0.05;
         }
         yaws.set(inst, yaw);
-        if (mixer) mixer.setTime((t + (o.phase || 0)) % clip.duration);
+        if (mixer) mixer.setTime(clip ? (t + (o.phase || 0)) % clip.duration : t + (o.phase || 0));
         pivot.rotation.set(branch ? 0 : lean, yaw, branch ? 0 : Math.sin(t * 0.47) * 0.01);
         pivot.position.y = bob ? Math.abs(Math.sin(t * 1.7)) * bob : 0;
         pivot.scale.set(1, 1 + Math.sin(t * 1.6) * breath, 1);    // breathing
@@ -754,15 +791,68 @@ export function createModel(url, opt = {}) {
                 return A.head.map((v, k) => v + (goal[k] - v) * Math.min(1, dt * 3));
             },
         },
+        insect: {
+            nextBlink: () => 2 + Math.random() * 3.5, twice: () => Math.random() < 0.35,
+            // small, quick twitches of the head, held a moment, with a lean toward the pointer
+            head(t, dt, o) {
+                if (t >= A.headAt) {
+                    const back = Math.random() < 0.35;
+                    A.goal = back ? [0, 0, 0] : [(Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.2, (Math.random() - 0.45) * 0.16];
+                    A.headAt = t + 0.7 + Math.random() * 2.2;
+                }
+                return A.goal.map((g, k) => A.head[k] + (g + (k === 0 ? (o.px || 0) * 0.18 : k === 2 ? (o.py || 0) * 0.08 : 0) - A.head[k]) * Math.min(1, dt * 9));
+            },
+        },
     };
     const habit = HABITS[rig?.habit ?? 'bird'];
-    const A = { last: null, blinkAt: 2, blinkT: -1, twice: false, headAt: 1.5, head: [0, 0, 0], goal: [0, 0, 0] };
+    // feelers: each idles on its own beat (two sines), leans toward the pointer and now and
+    // then flicks (a quick out-and-back), at its own random times
+    const FEEL = (rig?.feelers || []).map((f, i) => ({ ph: i * 2.1 + Math.random(), flickAt: 1 + Math.random() * 3, flickT: -1, dir: 1 }));
+    // the jaws, both together: shut, then at random a quick open and snap (now and then twice)
+    const J = { at: 1.5 + Math.random() * 2, t: -1, n: 1, v: 0, last: -1 };
+    function chomp(t, dt) {
+        if (J.last === t) return J.v;
+        J.last = t;
+        if (t >= J.at && J.t < 0) { J.t = 0; J.n = Math.random() < 0.3 ? 2 : 1; J.hold = 0.05 + Math.random() * 0.35; J.at = t + 1.8 + Math.random() * 4.5; }
+        if (J.t >= 0) {
+            J.t += dt;
+            const one = 0.2 + J.hold + 0.14, u = J.t % one, k = Math.floor(J.t / one);
+            if (k >= J.n) { J.t = -1; J.v = 0; }
+            else J.v = u < 0.2 ? Math.sin(u / 0.2 * Math.PI / 2) : u < 0.2 + J.hold ? 1 : Math.cos((u - 0.2 - J.hold) / 0.14 * Math.PI / 2);
+        }
+        return J.v;
+    }
+    function feel(t, dt, o) {
+        (rig.feelers || []).forEach((f, i) => {
+            const F = FEEL[i], sp = f.speed ?? 1;
+            if (f.jaw) { U.uFeel.value[i].set(f.amp[0] * chomp(t, dt), f.amp[1] * chomp(t, 0)); return; }
+            if (t >= F.flickAt) { F.flickT = 0; F.flickAt = t + 1.5 + Math.random() * 4; F.dir = Math.random() < 0.5 ? -1 : 1; }
+            let fl = 0;
+            if (F.flickT >= 0) { F.flickT += dt; const u = F.flickT / 0.35; if (u < 1) fl = Math.sin(u * Math.PI) * F.dir; else F.flickT = -1; }
+            const yaw = f.amp[0] * (Math.sin(t * 1.3 * sp + F.ph) * 0.6 + Math.sin(t * 3.1 * sp + F.ph * 1.7) * 0.25 + fl * 0.9 + (o.px || 0) * 0.5);
+            const pitch = f.amp[1] * (Math.sin(t * 1.1 * sp + F.ph * 0.7) * 0.6 + Math.sin(t * 2.7 * sp + F.ph) * 0.25 + fl * 0.6 - (o.py || 0) * 0.4);
+            U.uFeel.value[i].set(yaw, pitch);
+        });
+    }
+    // a pose per instance (o.inst), so each of a flock blinks and looks about on its own;
+    // the habits read and write A, which animate() points at the instance being drawn
+    const POSES = new Map();
+    const poseOf = (i) => {
+        if (!POSES.has(i)) POSES.set(i, { last: null, blinkAt: 2 + i * 1.3 + Math.random() * 1.5, blinkT: -1, twice: false, headAt: 1.5 + i * 0.7, head: [0, 0, 0], goal: [0, 0, 0] });
+        return POSES.get(i);
+    };
+    let A = poseOf(0);
     function animate(t, o) {
-        const dt = A.last === null ? 0 : Math.min(0.1, t - A.last);
+        A = poseOf(o.inst ?? 0);
+        // a flock's members drift on their own beats too (habits that follow the clock)
+        t += (o.inst ? (o.phase || 0) * 7 + o.inst * 3.1 : 0);
+        const dt = A.last === null ? 0 : Math.min(0.1, Math.max(0, t - A.last));
         A.last = t;
-        if (A.hold) {      // a pose held still, for checking: [blink, [yaw, roll, pitch], tail, [gaze x, y]]
+        if (A.hold) {      // a pose held still, for checking: [blink, [yaw, roll, pitch], tail, [gaze x, y], jaws open]
             U.uBlink.value = A.hold[0]; U.uHeadRot.value.set(...A.hold[1]);
             U.uTail.value = A.hold[2] || 0; U.uGaze.value.set(...(A.hold[3] || [0, 0]));
+            // [4]: the jaws held open by this much (0..1)
+            if (A.hold[4] != null) (rig.feelers || []).forEach((f, i) => f.jaw && U.uFeel.value[i].set(f.amp[0] * A.hold[4], f.amp[1] * A.hold[4]));
             return;
         }
         // the tail sways; the eyes go to the pointer well ahead of the head
@@ -782,6 +872,7 @@ export function createModel(url, opt = {}) {
             else A.blinkT = -1;
         }
         U.uBlink.value = bl;
+        if (rig.feelers) feel(t, dt, o);
         A.head = habit.head(t, dt, o);
         U.uHeadRot.value.set(...A.head);
     }
@@ -795,5 +886,7 @@ export function createModel(url, opt = {}) {
         return hit ? pivot.worldToLocal(hit.point.clone()).toArray().map((k) => +k.toFixed(3)) : null;
     }
 
-    return { ready: () => ready, box, render, pick, get yaw() { return yaws.get(0) ?? 0; }, pose: A };
+    return { ready: () => ready, box, render, pick, get yaw() { return yaws.get(0) ?? 0; }, get pose() { return poseOf(0); },
+        /** Turn one of the playing clips on or off (weight), e.g. stop the walk while it works the arm. */
+        setClip(name, on) { const a = actions.get(name); if (a) a.setEffectiveWeight(on ? 1 : 0); } };
 }

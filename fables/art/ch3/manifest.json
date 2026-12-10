@@ -6,5 +6,12 @@
         "oakBack": "oak-back.webp",
         "duskBack": "dusk-back.webp"
     },
+    "depth": {
+        "gladeBack": "depth/glade-back-depth.webp",
+        "mossBack": "depth/moss-back-depth.webp",
+        "hollowBack": "depth/hollow-back-depth.webp",
+        "oakBack": "depth/oak-back-depth.webp",
+        "duskBack": "depth/dusk-back-depth.webp"
+    },
     "focus": { "gladeBack": 0.6, "mossBack": 0.72, "hollowBack": 0.5, "oakBack": 0.5, "duskBack": 0.42 }
 }

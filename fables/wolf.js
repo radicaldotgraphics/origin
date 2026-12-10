@@ -12,7 +12,7 @@
    watched. The boy and the wolf are 3D models (model3d.js). Art is listed in
    art/ch2/manifest.json; prompts and picks are in art/ch2/prompts.md. */
 
-import { createModel } from './model3d.js?v=45';
+import { createModel } from './model3d.js?v=48';
 
 // ── Story ───────────────────────────────────────────────────────────────────
 
@@ -20,37 +20,37 @@ const BEATS = [
     { card: 'title', scene: 'title' },
     {
         scene: 'hill',
-        line: 'On a hill just outside a village, a shepherd boy stood watch at his post.',
-        sub: 'He was to watch the sheep and to alert the townsfolk if ever a wolf came.',
+        line: 'Just beyond the village, a young shepherd kept his lonely watch upon the hill.',
+        sub: 'He was charged to watch the flock, and sound the alarm should a wolf draw near.',
     },
     {
         scene: 'stump',
-        line: 'One night villagers heard shouting. “Wolf! Wolf!” At once the whole village came running with their sticks and pitchforks.',
-        sub: 'They found only sheep. The boy had seen an old stump that, in the dark, looked very much like a wolf.',
+        line: 'And so it happened that one night the boy cried out, “Wolf!” and the whole village rushed to his aid.',
+        sub: 'Yet no wolf was to be found, only a tree stump which the shadows had made fearsome.',
     },
     {
         scene: 'cry', alarm: true,
-        line: 'Again and again the boy sounded the alarm, certain he’d spotted a wolf.',
+        line: 'Time and again he sounded the warning, each cry delivered with confidence and fervor.',
     },
     {
         scene: 'village',
-        line: 'In time the villagers grew doubtful when they heard the shepherd boy cry out.',
-        sub: '“He sees wolves in every shadow,” they said, and went on with their supper.',
+        line: 'In time, the villagers grew weary of answering his cries.',
+        sub: '“He sees wolves in every shadow,” they said, and paid the boy no further heed.',
     },
     {
         scene: 'forest',
-        line: 'Then one evening a wolf emerged from the trees.',
-        sub: 'The boy cried out, as sure and as clear as every time before.',
+        line: 'Yet on a certain evening, at last a wolf crept forth from the wood.',
+        sub: 'The boy raised his voice, as certain as ever that danger stood before him.',
     },
     {
         scene: 'night',
-        line: 'Nobody came to help.',
+        line: 'His cries carried through the village, but no one answered.',
         sub: 'And the wolf made a fine meal of the flock.',
     },
     { card: 'moral', scene: 'moral' },
     // the coda: past the moral, a darker page or two (the Coda button on the moral card)
-    { coda: true, scene: 'hill', line: 'On the morrow the village bought a new flock, and sent the same boy back up the hill.' },
-    { coda: true, scene: 'hill', line: 'They knew full well he could not be trusted. But none of them cared to climb the hill themselves.' },
+    { coda: true, scene: 'hill', line: 'On the morrow, the villagers gathered a new flock and sent the boy once more to watch over it.' },
+    { coda: true, scene: 'hill', line: 'They knew well enough he could not be trusted. Yet none wished to take his place upon the hill.' },
 ];
 
 // Characters per scene. With real art, x/y are fractions of the image (feet on
@@ -326,13 +326,21 @@ const BOY_RIG = {
     habit: 'person',    // looks left and right, holding each, and blinks (model3d.js HABITS)
 };
 
+// The ram (Meshy "Curly Horned Ram", turned square in its file): no skeleton, so its head
+// drifts on its neck and it blinks, each of the flock on its own beat (model3d.js poses)
+const RAM_RIG = {
+    eyes: [[-0.2, 0.868, 0.434], [0.055, 0.868, 0.43]], eyeR: 0.024,
+    neck: [0.62, 0.74, 0.16, 0.3], pivot: [-0.08, 0.76, 0.2],
+    habit: 'mammal',
+};
+
 const MODELS = {
     boy: createModel('art/ch2/boy.glb?v=2', { follow: 0.3, breath: 0.007, grade: [1.5, 0.9, 0.78], unlit: 0.55, rig: BOY_RIG }),
     wolf: createModel('art/ch2/wolf.glb?v=1', { follow: 0.2, breath: 0.012, rig: WOLF_RIG }),
-    // the rams: one rigged model in its idle, drawn as a small flock (see drawScene)
+    // the rams: one model, drawn as a small flock (see drawScene)
     // the stump's lantern: its glass glows (the emission map) and blooms like the jay's blue
     lantern: createModel('art/ch2/lantern.glb?v=2', { follow: 0, breath: 0, envAmt: 0.08, sheenAmt: 0.35, grade: [1.25, 0.9, 0.62] }),
-    sheep: createModel('art/ch2/ram.glb?v=5', { follow: 0.1, breath: 0, anim: 'horse_Idle', grade: [0.62, 0.64, 0.62], unlit: 0.12 }),
+    sheep: createModel('art/ch2/ram.glb?v=6', { follow: 0.1, breath: 0.006, rig: RAM_RIG, grade: [0.7, 0.71, 0.7], unlit: 0.12 }),
 };
 
 /** Draws a rendered model with its feet at the origin, height 1 (already scaled). */

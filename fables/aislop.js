@@ -27,37 +27,37 @@ const BEATS = [
     { card: 'title', scene: 'title' },
     {
         scene: 'theater',
-        line: 'One night, a hungry fox slipped into an empty theater nosing for scraps.',
-        sub: 'The benches stood empty; the footlights still held their warmth.',
+        line: 'One night, a hungry fox crept into an empty theater, seeking what scraps he might find.',
+        sub: 'The benches stood empty, though the footlights yet held their warmth.',
     },
     {
         scene: 'props',
-        line: 'Backstage, among the crowns and wooden swords, the fox came upon a face.',
-        sub: 'It was the most beautiful face the fox had ever seen. Calm and golden, perfect in every way.',
+        line: 'Behind the stage, amidst crowns and wooden swords, the fox chanced upon a curious face.',
+        sub: 'Never had the fox beheld a face so fair. Golden of hue, serene of countenance, and seemingly without flaw.',
     },
     {
         scene: 'ask', ask: true,
-        line: 'The fox spoke to it. And the face spoke back.',
+        line: 'The fox addressed the face, and the face answered back.',
     },
     {
         scene: 'ask', ask: true,
-        line: 'The mask answered with confidence. It seemed to know everything…',
-        sub: 'yet the fox soon noticed it never once said ‘<em>I do not know</em>’.',
+        line: 'The mask answered boldly, as if it held all the wisdom of the world.',
+        sub: 'Yet the fox soon marked that never once did it say, “<em>I know not</em>.”',
     },
     {
         scene: 'behind',
-        line: 'So the fox stole round to see what lay behind it.',
-        sub: 'There was nothing there but a hollow. And in that hollow, a guess at the next word, then the next, and the next.',
+        line: 'And so the fox stole ’round, determined to discover what lay behind the fair face.',
+        sub: 'The fox found naught but an empty hollow, and within it a guess upon the next word, and then another, and another.',
     },
     {
         scene: 'ask',
-        line: '“What a handsome face,” mused the fox.',
+        line: '“A fair and handsome face indeed,” mused the fox.',
         sub: '“Pity it is wanting a brain.”',
     },
     { card: 'moral', scene: 'moral' },
     // the coda: past the moral, a darker page or two (the Coda button on the moral card)
-    { coda: true, scene: 'coda', line: 'He had seen the hollow with his own eyes.' },
-    { coda: true, scene: 'coda', line: 'Yet the morning found the fox curled round the mask, nestled into the warm feeling of being told he was right.' },
+    { coda: true, scene: 'coda', line: 'The fox had seen the emptiness laid plain.' },
+    { coda: true, scene: 'coda', line: 'Yet come morning, the fox lay curled beside the mask, basking in the warmth of agreement &amp; praise.' },
 ];
 
 // Live characters per scene, in layer fractions. s is height as a fraction

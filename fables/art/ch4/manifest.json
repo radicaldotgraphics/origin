@@ -1,0 +1,36 @@
+{
+    "layers": {
+        "meadowBack": "meadow-back-l.webp?v=1",
+        "meadowMid": "meadow-mid.webp?v=1",
+        "meadowFront": "meadow-front.webp?v=1",
+        "stalkBack": "stalk-back-l.webp?v=1",
+        "stalkMid": "stalk-mid.webp?v=1",
+        "stalkFront": "stalk-front.webp?v=1",
+        "frostBack": "frost-back-l.webp?v=1",
+        "frostMid": "frost-mid.webp?v=1",
+        "frostFront": "frost-front.webp?v=1",
+        "doorBack": "door-back-l.webp?v=1",
+        "doorMid": "door-mid.webp?v=1",
+        "doorFront": "door-front.webp?v=1",
+        "humBack": "hum-back-l.webp?v=1",
+        "humMid": "hum-mid.webp?v=1",
+        "humFront": "hum-front.webp?v=1"
+    },
+    "focus": {
+        "meadowBack": 0.5,
+        "meadowMid": 0.5,
+        "meadowFront": 0.5,
+        "stalkBack": 0.62,
+        "stalkMid": 0.62,
+        "stalkFront": 0.62,
+        "frostBack": 0.5,
+        "frostMid": 0.5,
+        "frostFront": 0.5,
+        "doorBack": 0.5,
+        "doorMid": 0.5,
+        "doorFront": 0.5,
+        "humBack": 0.65,
+        "humMid": 0.65,
+        "humFront": 0.65
+    }
+}

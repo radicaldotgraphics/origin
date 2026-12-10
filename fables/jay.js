@@ -15,7 +15,7 @@
    off the page; the feathers are painted sprites laid over him. Art is listed
    in art/ch3/manifest.json; prompts and picks are in art/ch3/prompts.md. */
 
-import { createModel } from './model3d.js?v=45';
+import { createModel } from './model3d.js?v=48';
 
 // ── Story ───────────────────────────────────────────────────────────────────
 
@@ -23,43 +23,43 @@ const BEATS = [
     { card: 'title', scene: 'title' },
     {
         scene: 'glade',
-        line: 'Word went through the wood that on the first day of spring, the birds would crown the finest among them.',
-        sub: 'The jay looked at his own plain brown feathers, and sighed.',
+        line: 'Word spread through the wood that, upon the first day of spring, the birds would crown the fairest among them.',
+        sub: 'The jay looked upon his own plain gray feathers, and sighed.',
     },
     {
         scene: 'work',
-        line: 'Every other bird in the wood had worked for its colours.',
+        line: 'Each bird’s plumage was the fruit of its own long endeavour.',
         // a list: each Continue adds the next bird
-        sub: ['The oriole carried its gold all the way from Africa.', 'The peacock spent a whole year growing its eye.', 'The kingfisher fished the cold river every dawn for its blue.'],
+        sub: ['The oriole had carried its golden feathers all the way from Africa.', 'The peacock had persevered through many seasons to grow its hundred eyes.', 'Each dawn the kingfisher braved the icy frozen waters; from them came the blue of its plumage.'],
     },
     {
         scene: 'hollow',
-        line: 'So while the birds were out, the jay crept from nest to nest and took the feathers they had grown.',
-        sub: 'He never asked, and nobody saw him go.',
+        line: 'Under cover of darkness, the jay visited each nest and took from the birds, plucking the fruits of their labor.',
+        sub: 'He took without asking, and left without being seen.',
     },
     {
         scene: 'preen',
-        line: 'He wove them into a coat so bright that every bird he passed stopped to stare.',
-        sub: 'It was every bird’s colour at once, and not one of them was his.',
+        line: 'He stitched the spoils into a magnificent coat such that all who beheld it stood in wonder.',
+        sub: 'He had clothed himself in the stolen labor of the entire wood.',
     },
     {
         scene: 'oak', feathers: true,
-        line: 'On crowning day the birds gathered in the great oak, and each one looked closely at the jay.',
+        line: 'When the day of choosing came, the birds assembled beneath the great oak, where the jay stood in all his finery.',
     },
     {
         scene: 'oak', after: true,
-        line: 'When the last feather was gone, the jay stood plain and brown before them all.',
-        sub: 'The birds laughed, and the crown went to another.',
+        line: 'One by one the stolen feathers fell away, until the jay stood alone in his bland nakedness.',
+        sub: 'The birds looked upon the naked jay and laughed, and the crown was given to another.',
     },
     {
         scene: 'dusk',
-        line: 'That evening the jay sat alone on a bare branch, as plain as the day he began.',
-        sub: 'He had taken every bright thing in the wood, and not one of them had ever been his to show.',
+        line: 'And dusk found the jay perched alone, stripped of any splendour he had believed he possessed.',
+        sub: 'He had stolen every colour in the wood, and yet had nothing of his own to show.',
     },
     { card: 'moral', scene: 'moral' },
     // the coda: past the moral, a darker page or two (the Coda button on the moral card)
-    { coda: true, scene: 'preen', line: 'In the springs that followed, the birds let the jay take what he would, for it seemed there was no stopping him.' },
-    { coda: true, scene: 'preen', line: 'And one spring the oriole came not back from Africa, and none in the wood could remember why the colours had mattered.' },
+    { coda: true, scene: 'preen', line: 'In time, the birds ceased to resist him, for it seemed the taking of their feathers had become the way of the wood.' },
+    { coda: true, scene: 'preen', line: 'One spring, the oriole did not return from Africa with its gold. And soon no bird bothered to grow what could so easily be stolen. The colors from the wood faded until all that remained was grey.' },
 ];
 
 // The jay per scene, on his branch: x/y are fractions of the image (where the
@@ -95,14 +95,14 @@ const DEPTH = { gladeBack: 0.4, mossBack: 0.4, hollowBack: 0.4, oakBack: 0.4, du
 // The eight borrowed feathers. colour is the owner's glow; tilt straightens a
 // feather painted on a slant. Each lies on the jay at its slot in COAT.
 const FEATHERS = [
-    { file: 'f8_nightingale', owner: 'The nightingale', line: 'Plain brown. The jay took it for the song the nightingale practised every night of spring.', colour: '214,170,120' },
-    { file: 'f4_pheasant', owner: 'The pheasant', line: 'The pheasant moulted three summers before it came in that red.', colour: '240,128,60' },
-    { file: 'f1_peacock', owner: 'The peacock', line: 'The peacock grew it over a whole year.', colour: '120,210,130' },
-    { file: 'f6_woodpecker', owner: 'The green woodpecker', line: 'The woodpecker earned it hammering oak from dawn to dusk.', colour: '245,70,55' },
-    { file: 'f2_kingfisher', owner: 'The kingfisher', line: 'The kingfisher fished the cold river every dawn for that blue.', colour: '70,165,255' },
-    { file: 'f5_oriole', owner: 'The golden oriole', line: 'The oriole carried it here all the way from Africa.', colour: '255,214,60' },
-    { file: 'f3_goldfinch', owner: 'The goldfinch', line: 'The goldfinch kept it through a hard winter on the thistles.', colour: '255,200,80' },
-    { file: 'f7_bullfinch', owner: 'The bullfinch', line: 'The bullfinch grew it for his mate, and she chose him for it.', colour: '255,150,175' },
+    { file: 'f8_nightingale', owner: 'The nightingale', line: 'Warm brown, like the warm notes of its song, earned through countless nights of practice.', colour: '214,170,120' },
+    { file: 'f4_pheasant', owner: 'The pheasant', line: 'Many summers of moulting to bring forth feathers of burnished copper.', colour: '240,128,60' },
+    { file: 'f1_peacock', owner: 'The peacock', line: 'Years of patient growth resulting in brilliant eyes of green and gold.', colour: '120,210,130' },
+    { file: 'f6_woodpecker', owner: 'The green woodpecker', line: 'Its crown was hard won through years of hammering oak from dawn to dusk.', colour: '245,70,55' },
+    { file: 'f2_kingfisher', owner: 'The kingfisher', line: 'Each dawn it fished the icy river until its feathers shone with the frozen water’s deep blue.', colour: '70,165,255' },
+    { file: 'f5_oriole', owner: 'The golden oriole', line: 'The bright gold was carried across seas from far away Africa.', colour: '255,214,60' },
+    { file: 'f3_goldfinch', owner: 'The goldfinch', line: 'Through a hard winter among the thistles the gold upon its wings emerged.', colour: '255,200,80' },
+    { file: 'f7_bullfinch', owner: 'The bullfinch', line: 'It grew its rose-pink breast for its mate, who chose him above all others.', colour: '255,150,175' },
 ];
 // Where each lies on him, in the model's units (height 1, feet at 0, facing
 // right): the quill at x, y, the tip along a (0 points up), lying back over
@@ -217,6 +217,13 @@ async function loadArt() {
             img.onerror = done;
             img.src = 'art/ch3/' + file;
         })));
+        // the depth maps (art/depth): the paintings turn a little in depth with the pointer
+        await Promise.all(Object.entries(m.depth || {}).map(([name, file]) => new Promise((done) => {
+            const img = new Image();
+            img.onload = () => { DEPTHMAP.set(name, img); done(); };
+            img.onerror = done;
+            img.src = 'art/' + file + '?v=1';
+        })));
     } catch { /* no manifest: placeholders */ }
 }
 
@@ -277,6 +284,80 @@ function makeGrain() {
     }
     c.putImageData(d, 0, 0);
     return ctx.createPattern(g, 'repeat');
+}
+
+// ── Depth: the art layers move in 3D ──────────────────────────────────────
+// Each back painting has a depth map (art/depth, from Depth Anything V2; white
+// is near). A WebGL pass pushes near pixels further than far ones as the
+// pointer moves, so the wood turns a little in depth instead of sliding flat.
+// ZERO is the depth that stays put. Without WebGL or a map, the flat layer is drawn as before.
+const DEPTHMAP = new Map();     // layer name → depth image
+// the jay perches on his own modelled branch in front of the painting: ZERO sits
+// a little in front of the wood behind him, so the far trees slide behind him
+const ZERO = { gladeBack: 0.3, mossBack: 0.3, hollowBack: 0.35, oakBack: 0.35, duskBack: 0.2 };
+const DEPTH_PUSH = 0.022;       // how far the nearest pixels move, as a fraction of the image
+const depthGL = (() => {
+    const cv = document.createElement('canvas');
+    const gl = cv.getContext('webgl', { premultipliedAlpha: false, antialias: false });
+    if (!gl) return null;
+    const sh = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); return o; };
+    const prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, `attribute vec2 p; varying vec2 v;
+        void main() { v = p * 0.5 + 0.5; v.y = 1.0 - v.y; gl_Position = vec4(p, 0.0, 1.0); }`));
+    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `precision highp float;
+        varying vec2 v; uniform sampler2D col, dep; uniform vec4 fit; uniform vec2 push; uniform float zero;
+        void main() {
+            vec2 uv = (v - fit.xy) / fit.zw;              // layer → image
+            // step toward the displaced spot a few times, so near edges cover far ones
+            vec2 q = uv;
+            for (int i = 0; i < 4; i++) q = uv - push * (texture2D(dep, clamp(q, 0.0, 1.0)).r - zero);
+            gl_FragColor = texture2D(col, clamp(q, 0.001, 0.999));
+        }`));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+    gl.useProgram(prog);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(prog, 'p');
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    const U = (n) => gl.getUniformLocation(prog, n);
+    const u = { col: U('col'), dep: U('dep'), fit: U('fit'), push: U('push'), zero: U('zero') };
+    gl.uniform1i(u.col, 0); gl.uniform1i(u.dep, 1);
+    const tex = new Map();      // image → texture
+    const texOf = (img) => {
+        let t = tex.get(img);
+        if (t) return t;
+        t = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        tex.set(img, t);
+        return t;
+    };
+    return { cv, draw(name, dx, dy) {
+        const img = ART.get(name), dm = DEPTHMAP.get(name);
+        const w = Math.round(LW * LDPR), h = Math.round(LH * LDPR);
+        if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+        gl.viewport(0, 0, w, h);
+        const f = artFit(name);
+        gl.uniform4f(u.fit, f.x / LW, f.y / LH, f.w / LW, f.h / LH);
+        gl.uniform2f(u.push, -dx * DEPTH_PUSH, -dy * DEPTH_PUSH * 0.6);    // near moves the way the planes do, further
+        gl.uniform1f(u.zero, ZERO[name] ?? 0.5);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texOf(img));
+        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texOf(dm));
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        return cv;
+    } };
+})();
+/** A back layer, turned in depth by the pointer (dx, dy in -1..1) when it has a depth map. */
+function depthLayer(name, dx, dy) {
+    if (!depthGL || reduceMotion || !ART.has(name) || !DEPTHMAP.has(name)) return layer(name);
+    return depthGL.draw(name, dx, dy);
 }
 
 // ── Characters ──────────────────────────────────────────────────────────────
@@ -918,7 +999,8 @@ function drawScene(name, alpha, t, st, scale = 1) {
     ctx.save();
     ctx.setTransform(DPR * tr.z, 0, 0, DPR * tr.z, DPR * tr.x, DPR * tr.y);
     ctx.globalAlpha = alpha;
-    ctx.drawImage(layer(back), 0, 0, LW, LH);
+    // the pointer, plus a slow drift so a still screen (or a phone) still shows the depth
+    ctx.drawImage(depthLayer(back, px + Math.sin(t * 0.21) * 0.25, py + Math.sin(t * 0.17 + 1) * 0.15), 0, 0, LW, LH);
     const T = ctx.getTransform();
     const toScreen = (x, y) => [(T.a * x + T.c * y + T.e) / DPR, (T.b * x + T.d * y + T.f) / DPR];
 
