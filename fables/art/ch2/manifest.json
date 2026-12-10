@@ -1,0 +1,40 @@
+{
+    "layers": {
+        "hillBack": "hill-back.webp?v=4",
+        "hillMid": "hill-mid.webp?v=4",
+        "hillFront": "hill-front.webp?v=2",
+        "stumpBack": "stump-back.webp?v=4",
+        "stumpMid": "stump-mid.webp?v=3",
+        "stumpFront": "stump-front.webp?v=2",
+        "cryBack": "cry-back.webp?v=3",
+        "cryMid": "cry-mid.webp?v=2",
+        "villageBack": "village-back.webp?v=3",
+        "villageMid": "village-mid.webp?v=4",
+        "villageFront": "village-front.webp?v=6",
+        "forestBack": "forest-back.webp?v=4",
+        "forestMid": "forest-mid.webp?v=3",
+        "forestFront": "forest-front.webp?v=3",
+        "nightBack": "night-pasture.webp?v=3",
+        "nightMid": "night-mid.webp?v=3",
+        "nightFront": "night-front.webp?v=2"
+    },
+    "focus": {
+        "hillBack": 0.45,
+        "hillMid": 0.45,
+        "hillFront": 0.45,
+        "stumpBack": 0.55,
+        "stumpMid": 0.55,
+        "stumpFront": 0.55,
+        "cryBack": 0.35,
+        "cryMid": 0.35,
+        "villageBack": 0.6,
+        "villageMid": 0.6,
+        "villageFront": 0.6,
+        "forestBack": 0.5,
+        "forestMid": 0.5,
+        "forestFront": 0.5,
+        "nightBack": 0.9,
+        "nightMid": 0.9,
+        "nightFront": 0.9
+    }
+}

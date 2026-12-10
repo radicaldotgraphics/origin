@@ -1,0 +1,10 @@
+{
+    "layers": {
+        "gladeBack": "glade-back.webp?v=2",
+        "mossBack": "moss-back.webp?v=2",
+        "hollowBack": "hollow-back.webp?v=2",
+        "oakBack": "oak-back.webp",
+        "duskBack": "dusk-back.webp"
+    },
+    "focus": { "gladeBack": 0.6, "mossBack": 0.72, "hollowBack": 0.5, "oakBack": 0.5, "duskBack": 0.42 }
+}

@@ -1,0 +1,77 @@
+/* AI-Slop's Fables, Chapter II: The Boy Who Cried Wolf — on top of aislop.css.
+   The alarm panel takes the ask panel's place, and the spyglass is a round lens with the card's gold hairline. */
+
+/* crest: the boy (cream) and the wolf (gold), as the fox and the mask */
+.crest .boy { fill: #F1E6CC; }
+.crest .wolf { fill: #E0B15D; }
+
+/* About: the chapters are links now */
+#aiAbout .chapters a { color: inherit; text-decoration: none; display: block; }
+#aiAbout .chapters a span { transition: color 0.3s var(--ease); }
+#aiAbout .chapters a:hover span { color: var(--gold); }
+#aiAbout .chapters .here small::after { content: ' · reading'; font-family: var(--fell); font-style: italic; letter-spacing: 0; text-transform: none; color: var(--cream-dim); }
+
+/* ── The alarm ─────────────────────────────────────────────────────────── */
+
+/* under the lens, its top tucked 16px behind the circle (as the jay's panel), with the
+   landing card's gold hairline; --lens and the position match #wfLens below */
+#wfAlarm {
+    --lens: min(280px, 30vw, 40vh);
+    position: fixed; left: 66%; top: calc(33% + var(--lens) / 2 - 16px); z-index: 2;
+    transform: translateX(-50%);
+    width: min(380px, calc(var(--lens) + 130px), calc(68vw - 24px));
+    padding: 34px 22px 14px;   /* 16px behind the circle, then the same gap above the text as below it */
+    border-radius: 6px;
+    background: rgba(18, 23, 27, 0.6);
+    box-shadow: inset 0 0 0 0.5px var(--gold), 0 18px 50px rgba(0, 0, 0, 0.3);
+    backdrop-filter: blur(14px) saturate(1.1);
+    -webkit-backdrop-filter: blur(14px) saturate(1.1);
+    text-align: center;
+}
+/* the count sits in the card's top-left corner, clear of the circle */
+#wfAlarm .count { position: absolute; left: 14px; top: 10px; margin: 0; font: var(--t-label); letter-spacing: var(--track-label); color: var(--cream-dim); }
+#wfAlarm .cry { margin: 0; }
+#wfAlarm .cry small { display: block; margin: 0 0 6px; font: var(--t-label); letter-spacing: var(--track-label); color: var(--gold); }
+#wfCry { display: block; font: var(--t-title); font-size: clamp(24px, 3vw, 32px); font-style: italic; }
+#wfCry.shout { animation: shout 0.5s var(--ease); }
+@keyframes shout { 0% { transform: scale(0.96); opacity: 0.3; } 100% { transform: none; opacity: 1; } }
+
+/* what it really was: arrives with the lens; the panel keeps its height so it doesn't jump */
+#wfResult { margin: 12px 0 0; min-height: 2.9em; font: var(--t-body); color: var(--cream); text-wrap: pretty;
+    opacity: 0; transform: translateY(4px); transition: opacity 0.7s var(--ease) 0.35s, transform 0.7s var(--ease) 0.35s; }
+#wfResult.on { opacity: 1; transform: none; }
+
+/* ── The spyglass ──────────────────────────────────────────────────────── */
+
+#wfLens {
+    position: fixed; z-index: 3;
+    left: 66%; top: 33%;
+    width: min(280px, 30vw, 40vh); aspect-ratio: 1;
+    transform: translate(-50%, -50%) scale(0.6);
+    transform-origin: 50% 100%;   /* grows up from its bottom edge, so it always overlaps the card */
+    border-radius: 50%; overflow: hidden;
+    box-shadow: inset 0 0 0 0.5px var(--gold), 0 0 0 6px rgba(18, 23, 27, 0.55), 0 0 0 6.5px var(--gold), 0 24px 70px rgba(0, 0, 0, 0.5);
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.7s var(--ease), transform 0.9s var(--ease);
+}
+/* seen: on the cry, a small blurred shape; open: on Continue it scales into place and sharpens */
+#wfLens.seen { opacity: 1; transform: translate(-50%, -50%) scale(0.78); }
+#wfLens.seen.open { transform: translate(-50%, -50%) scale(1); }
+#wfLens img { width: 100%; height: 100%; object-fit: cover; display: block; filter: blur(12px); transform: scale(1.25); transition: filter 1.1s var(--ease) 0.15s, transform 1.4s var(--ease); }
+#wfLens.open img { filter: none; transform: scale(1); }
+#wfLens.snap img { transition: none; }
+/* the glass: a soft vignette and a highlight across the top */
+#wfLens::after {
+    content: ''; position: absolute; inset: 0; border-radius: 50%;
+    background: radial-gradient(circle at 50% 50%, transparent 55%, rgba(8, 12, 14, 0.7) 100%),
+                radial-gradient(ellipse 60% 30% at 40% 18%, rgba(255, 245, 220, 0.16), transparent 70%);
+}
+
+#wfAlarm, #wfLens { transition-property: opacity, transform; }
+body.reading #wfAlarm, body.reading #wfLens { opacity: 0; pointer-events: none; }
+#wfAlarm { transition: opacity 0.6s var(--ease); }
+
+@media (max-width: 700px) {
+    #wfLens { left: 50%; top: 24%; width: min(220px, 56vw); }   /* high, so the boy shows below the card */
+    #wfAlarm { --lens: min(220px, 56vw); left: 50%; top: calc(24% + var(--lens) / 2 - 16px); width: min(460px, calc(100vw - 32px)); padding: 32px 16px 12px; }
+}

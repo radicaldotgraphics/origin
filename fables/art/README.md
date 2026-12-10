@@ -56,3 +56,13 @@ painted floor at any screen shape.
   the base sways around the body) and paints a fur-coloured lid over the eyes
   for a blink every 5–7s (eye centres are hard-coded in the fragment shader). If it fails to load, the painted fox is drawn.
 
+
+## Depth maps
+
+`depth` in the manifest lists a depth map per back layer (in `art/depth/`, made
+with Depth Anything V2: white is near). The layer is drawn through a small
+WebGL pass that moves near pixels further than far ones with the pointer (and a
+slow drift), so the set turns in depth. `ZERO` in aislop.js is the depth that
+stays still per layer (where the characters stand); `DEPTH_PUSH` is the
+strength. The `*-depth.webp` files are the 8-bit maps blurred slightly (soft
+edges tear less); the PNGs, 8- and 16-bit, are the originals.

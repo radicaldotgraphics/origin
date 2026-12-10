@@ -98,18 +98,20 @@ button { font: inherit; color: inherit; cursor: pointer; }
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     text-align: center;
     padding: 24px;
-    transition: opacity 0.9s var(--ease);
 }
-body:not(.on-card) #aiCard { opacity: 0; pointer-events: none; }
+/* the card doesn't fade as a whole: a fading parent switches off the panel's frosted blur,
+   which would then snap on at the end. The panel's contents fade instead, and its frost
+   (tint, hairline, blur) eases in and out with them; the card hides once that's done */
+body:not(.on-card) #aiCard { visibility: hidden; pointer-events: none; transition: visibility 0s linear 0.9s; }
 
 #aiCard .title, #aiCard .moral { transition: opacity 0.9s var(--ease), transform 1.2s var(--ease); }
 body.leaving #aiCard .title, body.leaving #aiCard .moral { opacity: 0; transform: scale(1.04); }
 
 .crest { width: min(300px, 72vw); height: auto; display: block; margin: 0 auto 6px; overflow: visible; }
 .crest .rule { stroke: var(--gold); stroke-width: 1; fill: none; }
-.crest .disc { fill: var(--umber); }   /* both icons sit in equal umber discs */
-.crest .fox { fill: var(--cream); }
-.crest .mask path { fill: var(--gold); }
+.crest .disc { fill: #5F3F1E; stroke: #E0B15D; stroke-width: 1; vector-effect: non-scaling-stroke; }   /* both icons sit in equal outlined discs */
+.crest .fox { fill: #F1E6CC; }   /* left icon cream, right icon gold */
+.crest .mask path { fill: #E0B15D; }
 
 .title h1 {
     margin: 0;
@@ -161,6 +163,31 @@ body.leaving #aiCard .title, body.leaving #aiCard .moral { opacity: 0; transform
     font: var(--t-title);
     font-style: italic;
 }
+/* the AI-era moral: a small gold label over the second moral */
+.moral .era { margin: 22px 0 0; font: var(--t-label); letter-spacing: var(--track-label); color: var(--gold); }
+.moral .era + .tag { margin-top: 8px; }
+/* the coda: a round crest button in the middle of the moral's bottom row,
+   no label; it fades in a couple of seconds after the moral */
+#aiCoda {
+    display: inline-flex; padding: 0; border: 0; background: none; cursor: pointer;
+    align-self: center;
+}
+#aiMoral[hidden] ~ .cardNav #aiCoda { display: none; }
+#aiMoral:not([hidden]) ~ .cardNav #aiCoda { animation: codaIn 1.4s var(--ease) 2s both; }
+@keyframes codaIn { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: none; } }
+#aiCoda svg { width: 30px; height: 30px; }   /* the same height as the sound and info buttons */
+/* the third part of the moral, once the coda has been read */
+.moral .caution { display: none; }
+body.coda-seen .moral .caution { display: block; animation: cautionIn 1.2s var(--ease) both; }
+@keyframes cautionIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+/* on the coda's pages the page number's ring holds the coda symbol instead */
+#aiRead .num .codaMark { display: none; width: 18px; height: 18px; fill: currentColor; }   /* gold, the size of a numeral */
+body.coda #aiRead p.num.num { display: grid; }   /* beats the empty-number rule */
+body.coda #aiRead .num .codaMark { display: block; }
+body.coda #aiRead .num span { display: none; }
+/* the coda's pages: the same scenes, the colour drained out of them */
+#aiCanvas { transition: filter 1.6s var(--ease); }
+body.coda #aiCanvas { filter: saturate(0.18) brightness(0.82) contrast(1.08); }
 .moral .next { margin: 22px 0 0; font: var(--t-label); letter-spacing: var(--track-label); color: var(--gold); }
 
 #aiStart {
@@ -180,6 +207,46 @@ body.leaving #aiCard .title, body.leaving #aiCard .moral { opacity: 0; transform
     animation: hint 5.2s ease-in-out infinite;
 }
 #aiStart .line.held, #aiNext .line.held { animation: none; }
+
+/* the card's bottom row: Begin alone on the title; on the moral, Read it again,
+   Contents and Next chapter spread across the card */
+.cardNav {
+    display: flex; align-items: baseline; justify-content: center; gap: 28px;
+    width: 100%; margin-top: 44px;
+}
+.cardNav #aiStart { margin-top: 0; }
+#aiMoral[hidden] ~ .cardNav .navLink { display: none; }
+/* on the moral, Read it again is a round icon button, like sound and About */
+#aiMoral[hidden] ~ .cardNav #aiRestart, #aiMoral:not([hidden]) ~ .cardNav #aiStart { display: none; }
+#aiRestart {
+    /* tucked in the card's top right corner: a plain tan icon, not a button you're meant to look at first */
+    position: absolute; top: 14px; right: 14px;
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 32px; height: 32px; padding: 0;
+    border: 0; background: none; color: var(--cream-dim); opacity: 0.7;
+    transition: opacity 0.3s var(--ease), color 0.3s var(--ease);
+}
+#aiRestart svg { width: 15px; height: 15px; fill: currentColor; }
+#aiRestart:hover, #aiRestart:focus-visible { opacity: 1; color: var(--cream); }
+#aiMoral:not([hidden]) ~ .cardNav { justify-content: space-between; margin-top: 36px; }
+.navLink {
+    padding: 8px 2px;
+    font: var(--t-label); letter-spacing: var(--track-label);
+    color: var(--cream); text-decoration: none;
+}
+.navLink > span { position: relative; }
+.navLink .line {
+    position: absolute; left: 0; right: var(--track-label); bottom: -6px; height: 0.5px;
+    background: var(--gold); transform-origin: center; transform: scaleX(0.03);
+    animation: hint 5.2s ease-in-out infinite;
+}
+a.navLink:hover .line, a.navLink:focus-visible .line { animation: none; transform: scaleX(1); transition: transform 0.45s cubic-bezier(0.55, 0, 1, 0.45); }
+.navLink.soon { color: var(--cream-dim); cursor: default; }
+.navLink, .cardNav #aiStart { white-space: nowrap; }
+@media (max-width: 480px) {
+    #aiMoral:not([hidden]) ~ .cardNav { gap: 10px; }
+    #aiMoral:not([hidden]) ~ .cardNav .navLink, #aiMoral:not([hidden]) ~ .cardNav #aiStart { font-size: 12px; letter-spacing: 0.1em; }
+}
 
 /* ── Read, then watch ───────────────────────────────────────────────────── */
 
@@ -368,7 +435,7 @@ body.on-card #aiNav, body.on-card #aiProgress { opacity: 0; pointer-events: none
 #aiAsk, #aiBubble, #aiOdds { transition: opacity 0.6s var(--ease); }
 body.reading #aiAsk, body.reading #aiBubble, body.reading #aiOdds { opacity: 0; pointer-events: none; }
 
-#aiCard .chapter, #aiCard .tag, #aiCard .sub, #aiCard h2, #aiStart, #aiCard .next {
+#aiCard .chapter, #aiCard .tag, #aiCard .sub, #aiCard h2, #aiStart, #aiCard .next, .navLink {
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95), 0 0 14px rgba(0, 0, 0, 0.85), 0 0 34px rgba(0, 0, 0, 0.6);
 }
 
@@ -383,9 +450,18 @@ body.reading #aiAsk, body.reading #aiBubble, body.reading #aiOdds { opacity: 0; 
     box-shadow: inset 0 0 0 0.5px var(--gold), 0 30px 80px rgba(0, 0, 0, 0.35);
     backdrop-filter: blur(14px) saturate(1.1);
     -webkit-backdrop-filter: blur(14px) saturate(1.1);
-    transition: opacity 0.9s var(--ease), transform 1.2s var(--ease);
+    transition: background 0.9s var(--ease), box-shadow 0.9s var(--ease), backdrop-filter 0.9s var(--ease),
+                -webkit-backdrop-filter 0.9s var(--ease), transform 1.2s var(--ease);
 }
-body.leaving #aiPanel { opacity: 0; transform: scale(1.03); }
+#aiPanel > * { transition: opacity 0.9s var(--ease); }
+body:not(.on-card) #aiPanel, body.leaving #aiPanel {
+    background: rgba(18, 23, 27, 0);
+    box-shadow: inset 0 0 0 0.5px rgba(217, 179, 106, 0), 0 30px 80px rgba(0, 0, 0, 0);
+    backdrop-filter: blur(0px) saturate(1);
+    -webkit-backdrop-filter: blur(0px) saturate(1);
+}
+body:not(.on-card) #aiPanel > *, body.leaving #aiPanel > * { opacity: 0; }
+body.leaving #aiPanel { transform: scale(1.03); }
 #aiPanel .tag { text-wrap: balance; }
 @media (max-width: 700px) {
     #aiSound { right: 14px; }
@@ -440,14 +516,15 @@ body.leaving #aiPanel { opacity: 0; transform: scale(1.03); }
    text beside it. The header stays on top; Close sits beside the sound pill. */
 #aiHead { z-index: 6; }
 #aiAboutOpen {
-    position: fixed; left: 22px; bottom: max(22px, calc(env(safe-area-inset-bottom) + 12px)); z-index: 4;
+    /* top right, beside the sound button: the same spot Close takes when the sheet is open */
+    position: fixed; top: max(18px, env(safe-area-inset-top)); right: 62px; z-index: 7;
     display: inline-flex; align-items: center; justify-content: center;
     width: 30px; height: 30px; padding: 0;
     border: 1px solid currentColor; border-radius: 50%;
     background: var(--umber); color: var(--cream);
     transition: background 0.3s var(--ease), color 0.3s var(--ease), opacity 0.6s;
 }
-#aiAboutOpen svg { width: 14px; height: 14px; fill: currentColor; }
+#aiAboutOpen svg { width: auto; height: 15px; fill: currentColor; }
 #aiAboutOpen:hover { background: var(--gold); color: var(--umber); }
 #aiAbout {
     position: fixed; inset: 0; z-index: 5;
@@ -512,9 +589,7 @@ body.leaving #aiPanel { opacity: 0; transform: scale(1.03); }
 body.about #aiNav, body.about #aiProgress, body.about #aiAboutOpen { opacity: 0; pointer-events: none; }
 
 @media (max-width: 700px) {
-    /* on phones the nav owns the bottom, so About shows on the cards only */
-    body:not(.on-card) #aiAboutOpen { opacity: 0; pointer-events: none; }
-    #aiAboutOpen { left: 50%; transform: translateX(-50%); }
+    #aiAboutOpen { right: 54px; }
     #aiAbout .cols { grid-template-columns: 1fr; gap: 20px; }
     #aiAbout .main { order: -1; }
     #aiAbout .sheet { padding-top: 76px; }

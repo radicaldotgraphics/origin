@@ -55,6 +55,9 @@ const BEATS = [
         sub: '“Pity it is wanting a brain.”',
     },
     { card: 'moral', scene: 'moral' },
+    // the coda: past the moral, a darker page or two (the Coda button on the moral card)
+    { coda: true, scene: 'coda', line: 'He had seen the hollow with his own eyes.' },
+    { coda: true, scene: 'coda', line: 'Yet the morning found the fox curled round the mask, nestled into the warm feeling of being told he was right.' },
 ];
 
 // Live characters per scene, in layer fractions. s is height as a fraction
@@ -72,6 +75,11 @@ const SCENES = {
     behind:  { layers: ['behindBack'], dust: 0.6, scraps: 0, words: true,
                mask: { x: 0.5, y: 0.47, s: 0.4, depth: 0.7, back: true },
                fox: { x: 0.12, y: 1.06, s: 0.46, depth: 1.15 } },
+    // the coda: close in on the stage at dawn, the fox large and the mask beside him at his shoulder
+    coda:    { layers: ['askBack'], dust: 0.5, scraps: 0,
+               fox: { x: 0.42, tallX: 0.2, y: 0.95, s: 0.7, depth: 1.0, face: 0.6, big: true },
+               // fromFox: the mask's x beside the fox, in layer heights; a lower depth puts it behind him
+               mask: { fromFox: 0.145, y: 0.509, s: 0.468, depth: 0.95, lean: -0.25, big: true } },
     moral:   { layers: ['stageBack', 'curtains', 'seats'], dust: 0.7, scraps: 1, dim: 0.55,
                mask: { x: 0.61, y: 0.715, s: 0.05, depth: 0.6, lean: -0.1 },
                fox: { x: 0.3, y: 0.79, s: 0.15, depth: 0.7 } },
@@ -418,6 +426,12 @@ async function loadArt() {
             img.onerror = done;
             img.src = 'art/' + file;
         })));
+        await Promise.all(Object.entries(m.depth || {}).map(([name, file]) => new Promise((done) => {
+            const img = new Image();
+            img.onload = () => { DEPTHMAP.set(name, img); done(); };
+            img.onerror = done;
+            img.src = 'art/' + file + '?v=1';
+        })));
     } catch { /* no manifest: painted placeholders */ }
 }
 
@@ -453,6 +467,79 @@ function artFit(name) {
     const fx = artFocus[name] ?? 0.5;
     const x = Math.min(0, Math.max(LW - w, LW / 2 - fx * w));
     return { x, y: LH - h, w, h };
+}
+
+// ── Depth: the art layers move in 3D ──────────────────────────────────────
+// Each back painting has a depth map (art/depth, from Depth Anything V2; white
+// is near). A WebGL pass pushes near pixels further than far ones as the
+// pointer moves, so the set turns a little in depth instead of sliding flat.
+// ZERO is the depth that stays put: where the characters stand, so they never
+// skate on the floor. Without WebGL or a map, the flat layer is drawn as before.
+const DEPTHMAP = new Map();     // layer name → depth image
+const ZERO = { titleSky: 0.35, stageBack: 0.45, propsBack: 0.45, askBack: 0.4, behindBack: 0.4 };
+const DEPTH_PUSH = 0.022;       // how far the nearest pixels move, as a fraction of the image
+const depthGL = (() => {
+    const cv = document.createElement('canvas');
+    const gl = cv.getContext('webgl', { premultipliedAlpha: false, antialias: false });
+    if (!gl) return null;
+    const sh = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); return o; };
+    const prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, `attribute vec2 p; varying vec2 v;
+        void main() { v = p * 0.5 + 0.5; v.y = 1.0 - v.y; gl_Position = vec4(p, 0.0, 1.0); }`));
+    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `precision highp float;
+        varying vec2 v; uniform sampler2D col, dep; uniform vec4 fit; uniform vec2 push; uniform float zero;
+        void main() {
+            vec2 uv = (v - fit.xy) / fit.zw;              // layer → image
+            // step toward the displaced spot a few times, so near edges cover far ones
+            vec2 q = uv;
+            for (int i = 0; i < 4; i++) q = uv - push * (texture2D(dep, clamp(q, 0.0, 1.0)).r - zero);
+            gl_FragColor = texture2D(col, clamp(q, 0.001, 0.999));
+        }`));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+    gl.useProgram(prog);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(prog, 'p');
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    const U = (n) => gl.getUniformLocation(prog, n);
+    const u = { col: U('col'), dep: U('dep'), fit: U('fit'), push: U('push'), zero: U('zero') };
+    gl.uniform1i(u.col, 0); gl.uniform1i(u.dep, 1);
+    const tex = new Map();      // image → texture
+    const texOf = (img) => {
+        let t = tex.get(img);
+        if (t) return t;
+        t = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        tex.set(img, t);
+        return t;
+    };
+    return { cv, draw(name, dx, dy) {
+        const img = ART.get(name), dm = DEPTHMAP.get(name);
+        const w = Math.round(LW * LDPR), h = Math.round(LH * LDPR);
+        if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+        gl.viewport(0, 0, w, h);
+        const f = artFit(name);
+        gl.uniform4f(u.fit, f.x / LW, f.y / LH, f.w / LW, f.h / LH);
+        gl.uniform2f(u.push, -dx * DEPTH_PUSH, -dy * DEPTH_PUSH * 0.6);    // near moves the way the planes do, further
+        gl.uniform1f(u.zero, ZERO[name] ?? 0.5);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texOf(img));
+        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texOf(dm));
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        return cv;
+    } };
+})();
+/** A back layer, turned in depth by the pointer (dx, dy in -1..1) when it has a depth map. */
+function depthLayer(name, dx, dy) {
+    if (!depthGL || reduceMotion || !ART.has(name) || !DEPTHMAP.has(name)) return layer(name);
+    return depthGL.draw(name, dx, dy);
 }
 
 /** Where a character stands, as layer fractions. */
@@ -933,6 +1020,30 @@ const sound = (() => {
         g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
         o.connect(g).connect(master); o.start(); o.stop(ac.currentTime + dur + 0.05);
     }
+    // a soft tone with no strike: it swells up over its first half and fades over its second
+    // and a short room behind it: the reverb's tail carries it on to about 0.66 s
+    let room = null;
+    function reverb() {
+        if (room) return room;
+        const len = Math.round(ac.sampleRate * 0.3), ir = ac.createBuffer(2, len, ac.sampleRate);
+        for (let c = 0; c < 2; c++) {
+            const d = ir.getChannelData(c);
+            for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+        }
+        const conv = ac.createConvolver(), wet = ac.createGain();
+        conv.buffer = ir; wet.gain.value = 0.6;
+        conv.connect(wet).connect(master);
+        return (room = conv);
+    }
+    function swell(freq, dur, vol) {
+        if (!on) return;
+        const o = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime;
+        o.frequency.value = freq;
+        g.gain.setValueCurveAtTime(Float32Array.from({ length: 64 }, (_, i) => vol * Math.sin(i / 63 * Math.PI) ** 2), t0, dur);
+        o.connect(g);
+        g.connect(master); g.connect(reverb());
+        o.start(t0); o.stop(t0 + dur + 0.05);
+    }
     return {
         toggle() {
             if (!ac) start();
@@ -945,8 +1056,8 @@ const sound = (() => {
             master.gain.setTargetAtTime(on ? 0.6 : 0, ac.currentTime, 0.3);
             return on;
         },
-        chime() { tone(784, 2.2, 0.03); tone(1175, 1.8, 0.0175); },
-        tick() { tone(1400 + Math.random() * 600, 0.05, 0.015, 'triangle'); },
+        chime() { swell(784, 0.44, 0.015); swell(1175, 0.36, 0.00875); },
+        tick() { tone(1400 + Math.random() * 600, 0.05, 0.0075, 'triangle'); },
     };
 })();
 
@@ -973,8 +1084,12 @@ for (const btn of [$('aiStart'), $('aiNext')]) {
 $('aiHome').addEventListener('click', () => { if (aboutOpen) closeAbout(); show(0); });
 
 const soundBtn = $('aiSound');
+const SOUND_OFF = 'aislop-sound-off';     // shared by every chapter
+const soundOff = () => { try { return localStorage.getItem(SOUND_OFF) === '1'; } catch { return false; } };
 soundBtn.addEventListener('click', () => {
     const on = sound.toggle();
+    // remember a sound-off across chapters and visits; turning it back on forgets it
+    try { on ? localStorage.removeItem(SOUND_OFF) : localStorage.setItem(SOUND_OFF, '1'); } catch {}
     soundBtn.setAttribute('aria-pressed', String(on));
     soundBtn.setAttribute('aria-label', on ? 'Sound off' : 'Sound on');
     soundBtn.querySelector('.label').textContent = on ? 'Sound on' : 'Sound off';
@@ -989,7 +1104,9 @@ let scene = 'title', prevScene = null;
 let fade = 1;               // 0 → 1 crossfade into `scene`
 let sceneT = 0;             // seconds since this scene began (push-in)
 let glow = 0;
-const STORY = BEATS.filter((b) => !b.card).length;
+let tickIn = 0;            // seconds to the next tick in the hollow
+const MORAL = BEATS.findIndex((b) => b.card === 'moral');
+const STORY = BEATS.filter((b, k) => !b.card && k < MORAL).length;    // the coda isn't counted
 
 function setMore(on) {
     more = on;
@@ -1002,10 +1119,10 @@ function setPhase(p) {
     const b = BEATS[beat];
     if (p === 'watch' && fade >= 1) sceneT = 0;     // the push-in plays as the veil lifts
     if (p === 'read') { bubble.hidden = true; odds.hidden = true; }
-    const last = beat === BEATS.length - 2;
+    const last = beat === MORAL - 1 || beat === BEATS.length - 1;    // the coda's last page goes back to the moral
     nextBtn.querySelector('span').firstChild.nodeValue = p === 'watch' && last ? 'The moral' : 'Continue';
     backBtn.disabled = beat <= 1 && p === 'read' && !more;
-    if (!b.card) progressEl.style.width = `${((beat - 1) * 2 + (p === 'watch' ? 2 : more ? 1.5 : 1)) / (STORY * 2) * 100}%`;
+    if (!b.card && !b.coda) progressEl.style.width = `${((beat - 1) * 2 + (p === 'watch' ? 2 : more ? 1.5 : 1)) / (STORY * 2) * 100}%`;
 }
 
 function show(i, startPhase = 'read') {
@@ -1028,7 +1145,10 @@ function show(i, startPhase = 'read') {
     moralCard.hidden = b.card !== 'moral';
     startBtn.querySelector('span').firstChild.nodeValue = b.card === 'moral' ? 'Read it again' : 'Begin';
 
-    numEl.textContent = b.card ? '' : String(i);
+    numEl.textContent = b.card || b.coda ? '' : String(i);
+    document.body.classList.toggle('coda', !!b.coda);
+    // once the coda has been read, the moral card shows its third part, the caution
+    if (b.coda) document.body.classList.add('coda-seen');
     centreInk(numEl);
     // the second sentence is set in place but hidden, so when it arrives it
     // reads as the end of the first, and nothing above it moves
@@ -1046,7 +1166,7 @@ function advance() {
     if (b.card) return startBtn.click();
     if (phase === 'read' && b.sub && !more) { setMore(true); setPhase('read'); }
     else if (phase === 'read') { setPhase('watch'); sound.chime(); }
-    else show(beat + 1);
+    else show(beat === BEATS.length - 1 ? MORAL : beat + 1);
 }
 function retreat() {
     if (BEATS[beat].card) return;
@@ -1056,10 +1176,13 @@ function retreat() {
     else if (beat > 1) show(beat - 1, 'watch');
 }
 
+// the moral's round restart button: Read it again
+$('aiRestart').addEventListener('click', () => startBtn.click());
+$('aiCoda').addEventListener('click', () => show(MORAL + 1));
 startBtn.addEventListener('click', () => {
     // Begin (not Read it again) brings the music up, unless it's already on;
     // the click is the gesture the browser needs before it will play sound
-    if (beat === 0 && soundBtn.getAttribute('aria-pressed') !== 'true') soundBtn.click();
+    if (beat === 0 && !soundOff() && soundBtn.getAttribute('aria-pressed') !== 'true') soundBtn.click();
     show(1);
 });
 nextBtn.addEventListener('click', advance);
@@ -1147,6 +1270,9 @@ function planeTransform(depth, zoom, still = false, sway = 1) {
     return { z, x: W / 2 + ox - (LW / 2) * z, y: H / 2 + oy - (LH / 2) * z, ox, oy };
 }
 
+/** The fox's x; tallX moves him on a tall phone. */
+const foxX = (f) => (W / H < 0.8 && f.tallX != null ? f.tallX : f.x);
+
 function drawScene(name, alpha, t, st, scale = 1) {
     const S = SCENES[name];
     // a slow push-in over the first 14s of each scene; `scale` is the page-turn zoom
@@ -1160,8 +1286,8 @@ function drawScene(name, alpha, t, st, scale = 1) {
     // the mask follows the pointer 30% further than the fox and the set
     if (M && !baked) chars.push({ depth: M.depth, sway: 1.3, draw: (tr) => {
         const m = M;
-        const tall = !m.fixed && W / H < 0.8 && m.s > 0.2;      // phones: smaller and centred
-        const mxF = tall ? 0.5 : m.x, myF = tall ? m.y + 0.03 : m.y;
+        const tall = !m.fixed && !m.big && W / H < 0.8 && m.s > 0.2;      // phones: smaller and centred
+        const mxF = m.fromFox != null ? foxX(F) + m.fromFox * LH / LW : tall ? 0.5 : m.x, myF = tall ? m.y + 0.03 : m.y;
         const r = m.s * LH / 2 * (tall ? 0.6 : 1);
         const bobY = Math.sin(t * 0.8) * r * 0.03;
         ctx.translate(mxF * LW, myF * LH + bobY);
@@ -1185,8 +1311,8 @@ function drawScene(name, alpha, t, st, scale = 1) {
     if (F && !baked) chars.push({ depth: F.depth, draw: (tr) => {
         const f = F;
         const walkX = f.walk ? -Math.min(0.5, Math.max(0, st - 1.5) * 0.035) : 0;
-        const fs = f.s * (!f.fixed && W / H < 0.8 && f.s > 0.3 ? 0.6 : 1);
-        ctx.translate((f.x + walkX) * LW, f.y * LH);
+        const fs = f.s * (!f.fixed && !f.big && W / H < 0.8 && f.s > 0.3 ? 0.6 : 1);
+        ctx.translate((foxX(f) + walkX) * LW, f.y * LH);
         ctx.scale(fs, fs);
         ctx.scale(LH, LH);
         if (foxReady()) {
@@ -1203,7 +1329,9 @@ function drawScene(name, alpha, t, st, scale = 1) {
     } });
 
     const planes = sceneLayers(name).map((l) => ({ depth: DEPTH[l], draw: (tr) => {
-        ctx.drawImage(layer(l), 0, 0, LW, LH);
+        // the pointer, plus a slow drift so a still screen (or a phone) still shows the depth
+        const dx = px + Math.sin(t * 0.21) * 0.25, dy = py + Math.sin(t * 0.17 + 1) * 0.15;
+        ctx.drawImage(depthLayer(l, dx, dy), 0, 0, LW, LH);
     } })).concat(chars).sort((a, b) => a.depth - b.depth);
 
     for (const p of planes) {
@@ -1242,6 +1370,8 @@ function frame(now) {
     // linear, not eased: the hollow switches on like a screen
     const glowTo = SCENES[scene].words && phase === 'watch' ? 1 : 0;
     glow += Math.sign(glowTo - glow) * Math.min(Math.abs(glowTo - glow), 0.035);
+    // while the words run inside the hollow, the same computing ticks as the mask's answers
+    if (glow > 0.5 && (tickIn -= dt) <= 0) { sound.tick(); tickIn = 0.15; }
 
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.fillStyle = PAL.night;
