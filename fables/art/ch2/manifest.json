@@ -1,22 +1,31 @@
 {
     "layers": {
         "hillBack": "hill-back.webp?v=4",
-        "hillMid": "hill-mid.webp?v=4",
-        "hillFront": "hill-front.webp?v=2",
+        "hillMid": "hill-mid.webp?v=5",
+        "hillFront": "hill-front.webp?v=3",
         "stumpBack": "stump-back.webp?v=4",
         "stumpMid": "stump-mid.webp?v=3",
-        "stumpFront": "stump-front.webp?v=2",
+        "stumpFront": "stump-front.webp?v=3",
         "cryBack": "cry-back.webp?v=3",
-        "cryMid": "cry-mid.webp?v=2",
-        "villageBack": "village-back.webp?v=3",
-        "villageMid": "village-mid.webp?v=4",
-        "villageFront": "village-front.webp?v=6",
-        "forestBack": "forest-back.webp?v=4",
-        "forestMid": "forest-mid.webp?v=3",
-        "forestFront": "forest-front.webp?v=3",
+        "cryMid": "cry-mid.webp?v=3",
+        "villageBack": "village-back.webp?v=4",
+        "villageMid": "village-mid.webp?v=5",
+        "villageFront": "village-front.webp?v=7",
+        "forestBack": "forest-back.webp?v=6",
+        "forestMid": "forest-mid.webp?v=5",
+        "forestFront": "forest-front.webp?v=5",
         "nightBack": "night-pasture.webp?v=3",
-        "nightMid": "night-mid.webp?v=3",
-        "nightFront": "night-front.webp?v=2"
+        "nightMid": "night-mid.webp?v=4",
+        "nightFront": "night-front.webp?v=3",
+        "climbBack": "climb-back-l.webp?v=1",
+        "climbMid": "climb-mid.webp?v=1",
+        "climbFront": "climb-front.webp?v=1",
+        "supperBack": "supper-back-l.webp?v=2",
+        "supperMid": "supper-mid.webp?v=2",
+        "supperFront": "supper-front.webp?v=2",
+        "moundsBack": "mounds-back-l.webp?v=2",
+        "moundsMid": "mounds-mid.webp?v=2",
+        "moundsFront": "mounds-front.webp?v=2"
     },
     "focus": {
         "hillBack": 0.45,
@@ -35,6 +44,83 @@
         "forestFront": 0.5,
         "nightBack": 0.9,
         "nightMid": 0.9,
-        "nightFront": 0.9
+        "nightFront": 0.9,
+        "climbBack": 0.68,
+        "climbMid": 0.68,
+        "climbFront": 0.68,
+        "supperBack": 0.55,
+        "supperMid": 0.55,
+        "supperFront": 0.55,
+        "moundsBack": 0.8,
+        "moundsMid": 0.8,
+        "moundsFront": 0.8
+    },
+    "crop": {
+        "hillMid": [
+            0,
+            146,
+            2600,
+            1457
+        ],
+        "hillFront": [
+            0,
+            456,
+            2600,
+            1457
+        ],
+        "stumpFront": [
+            0,
+            1208,
+            3264,
+            1457
+        ],
+        "cryMid": [
+            0,
+            851,
+            2600,
+            1457
+        ],
+        "villageBack": [
+            0,
+            0,
+            1600,
+            897
+        ],
+        "villageMid": [
+            0,
+            116,
+            2600,
+            1457
+        ],
+        "villageFront": [
+            0,
+            727,
+            2600,
+            1457
+        ],
+        "forestBack": [
+            0,
+            0,
+            2600,
+            1517
+        ],
+        "forestMid": [
+            0,
+            136,
+            2600,
+            1517
+        ],
+        "nightMid": [
+            0,
+            695,
+            2600,
+            1457
+        ],
+        "nightFront": [
+            0,
+            785,
+            2600,
+            1457
+        ]
     }
 }

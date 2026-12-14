@@ -15,7 +15,7 @@
    off the page; the feathers are painted sprites laid over him. Art is listed
    in art/ch3/manifest.json; prompts and picks are in art/ch3/prompts.md. */
 
-import { createModel } from './model3d.js?v=48';
+import { createModel } from './model3d.js?v=51';
 
 // ── Story ───────────────────────────────────────────────────────────────────
 
@@ -23,43 +23,43 @@ const BEATS = [
     { card: 'title', scene: 'title' },
     {
         scene: 'glade',
-        line: 'Word spread through the wood that, upon the first day of spring, the birds would crown the fairest among them.',
-        sub: 'The jay looked upon his own plain gray feathers, and sighed.',
+        line: 'Word spread through the forest that on the first day of spring, one bird would be crowned the finest among them.',
+        sub: 'The jay looked at his own plain gray feathers and sighed.',
     },
     {
         scene: 'work',
-        line: 'Each bird’s plumage was the fruit of its own long endeavour.',
+        line: 'Every other bird in the wood wore colors hard-fought &amp; won.',
         // a list: each Continue adds the next bird
-        sub: ['The oriole had carried its golden feathers all the way from Africa.', 'The peacock had persevered through many seasons to grow its hundred eyes.', 'Each dawn the kingfisher braved the icy frozen waters; from them came the blue of its plumage.'],
+        sub: ['The oriole carried its gold all the way from Africa.', 'The peacock spent years growing its hundred eyes.', 'The kingfisher fished the cold river before dawn for its blue.'],
     },
     {
-        scene: 'hollow',
-        line: 'Under cover of darkness, the jay visited each nest and took from the birds, plucking the fruits of their labor.',
-        sub: 'He took without asking, and left without being seen.',
+        scene: 'work',      // the same place as page 2, all eight feathers still in their row (each one names itself)
+        line: 'So while the birds were out, the jay crept from nest to nest and took the feathers they had grown.',
+        sub: 'He took without asking, and no one thought to suspect a thing.',
     },
     {
         scene: 'preen',
-        line: 'He stitched the spoils into a magnificent coat such that all who beheld it stood in wonder.',
-        sub: 'He had clothed himself in the stolen labor of the entire wood.',
+        line: 'He wove them into a coat so bright, every passing bird stopped to stare.',
+        sub: 'He showed every bird’s color at once, none of them his.',
     },
     {
         scene: 'oak', feathers: true,
-        line: 'When the day of choosing came, the birds assembled beneath the great oak, where the jay stood in all his finery.',
+        line: 'On crowning day, the birds gathered in the branches of the Great Oak. Each bird looked closely at the jay.',
     },
     {
         scene: 'oak', after: true,
-        line: 'One by one the stolen feathers fell away, until the jay stood alone in his bland nakedness.',
-        sub: 'The birds looked upon the naked jay and laughed, and the crown was given to another.',
+        line: 'When the last feather was gone, the jay stood naked and plain before them all.',
+        sub: 'The birds laughed, and the crown went to another.',
     },
     {
         scene: 'dusk',
-        line: 'And dusk found the jay perched alone, stripped of any splendour he had believed he possessed.',
-        sub: 'He had stolen every colour in the wood, and yet had nothing of his own to show.',
+        line: 'That evening the jay sat alone on a bare branch, as plain as the day he began.',
+        sub: 'He had mistaken the gathering for the making, and had nothing of his own to show.',
     },
     { card: 'moral', scene: 'moral' },
     // the coda: past the moral, a darker page or two (the Coda button on the moral card)
-    { coda: true, scene: 'preen', line: 'In time, the birds ceased to resist him, for it seemed the taking of their feathers had become the way of the wood.' },
-    { coda: true, scene: 'preen', line: 'One spring, the oriole did not return from Africa with its gold. And soon no bird bothered to grow what could so easily be stolen. The colors from the wood faded until all that remained was grey.' },
+    { coda: true, scene: 'preen', line: 'Next spring, borrowed coats were all the fashion.', sub: 'The birds wore collected feathers rather than grow their own.' },
+    { coda: true, scene: 'preen', line: 'The oriole stopped returning from Africa, and the kingfisher no longer fished the cold dawn.', sub: 'And slowly, the wood went grey.' },
 ];
 
 // The jay per scene, on his branch: x/y are fractions of the image (where the
@@ -92,17 +92,18 @@ const SCENES = {
 
 const DEPTH = { gladeBack: 0.4, mossBack: 0.4, hollowBack: 0.4, oakBack: 0.4, duskBack: 0.35 };
 
-// The eight borrowed feathers. colour is the owner's glow; tilt straightens a
+// The eight borrowed feathers. tint names its colour for the reader (the box over a
+// feather in the row); colour is the owner's glow; tilt straightens a
 // feather painted on a slant. Each lies on the jay at its slot in COAT.
 const FEATHERS = [
-    { file: 'f8_nightingale', owner: 'The nightingale', line: 'Warm brown, like the warm notes of its song, earned through countless nights of practice.', colour: '214,170,120' },
-    { file: 'f4_pheasant', owner: 'The pheasant', line: 'Many summers of moulting to bring forth feathers of burnished copper.', colour: '240,128,60' },
-    { file: 'f1_peacock', owner: 'The peacock', line: 'Years of patient growth resulting in brilliant eyes of green and gold.', colour: '120,210,130' },
-    { file: 'f6_woodpecker', owner: 'The green woodpecker', line: 'Its crown was hard won through years of hammering oak from dawn to dusk.', colour: '245,70,55' },
-    { file: 'f2_kingfisher', owner: 'The kingfisher', line: 'Each dawn it fished the icy river until its feathers shone with the frozen water’s deep blue.', colour: '70,165,255' },
-    { file: 'f5_oriole', owner: 'The golden oriole', line: 'The bright gold was carried across seas from far away Africa.', colour: '255,214,60' },
-    { file: 'f3_goldfinch', owner: 'The goldfinch', line: 'Through a hard winter among the thistles the gold upon its wings emerged.', colour: '255,200,80' },
-    { file: 'f7_bullfinch', owner: 'The bullfinch', line: 'It grew its rose-pink breast for its mate, who chose him above all others.', colour: '255,150,175' },
+    { file: 'f8_nightingale', owner: 'The nightingale', tint: 'Warm Brown', line: 'Warm brown, like the warm notes of its song, earned through countless nights of practice.', colour: '214,170,120' },
+    { file: 'f4_pheasant', owner: 'The pheasant', tint: 'Burnished Copper', line: 'Many summers of molting to bring forth feathers of burnished copper.', colour: '240,128,60' },
+    { file: 'f1_peacock', owner: 'The peacock', tint: 'Turquoise, Green &amp; Gold', line: 'Years of patient growth resulting in brilliant eyes of green and gold.', colour: '120,210,130' },
+    { file: 'f6_woodpecker', owner: 'The green woodpecker', tint: 'Crimson Red', line: 'Its crown was the reward from years of hammering oak from dawn to dusk.', colour: '245,70,55' },
+    { file: 'f2_kingfisher', owner: 'The kingfisher', tint: 'Electric Blue', line: 'Each dawn it fished the icy river until its feathers shone with the frozen waters’ deep blue.', colour: '70,165,255' },
+    { file: 'f5_oriole', owner: 'The golden oriole', tint: 'Bright Yellow', line: 'The bright gold was carried across seas from far away Africa.', colour: '255,214,60' },
+    { file: 'f3_goldfinch', owner: 'The goldfinch', tint: 'Golden bars', line: 'Through a hard winter among the thistles the gold upon its wings emerged.', colour: '255,200,80' },
+    { file: 'f7_bullfinch', owner: 'The bullfinch', tint: 'Rose Pink', line: 'It grew its rose-pink breast for its mate, and was chosen above all others.', colour: '255,150,175' },
 ];
 // Where each lies on him, in the model's units (height 1, feet at 0, facing
 // right): the quill at x, y, the tip along a (0 points up), lying back over
@@ -168,6 +169,26 @@ function paintPlaceholder(c, w, h) {
 // ── Art ─────────────────────────────────────────────────────────────────────
 
 const ART = new Map();      // layer name → HTMLImageElement
+const ART_AT = new Map();   // layer name → when its painting arrived: it fades in from then
+// The fade moves by frames drawn, not by the clock: a slow frame while the art decodes holds
+// the fade where it is instead of skipping it ahead. Art that arrived long before it is first drawn shows at once.
+const ART_K = new Map();
+const artIn = (name) => {
+    const at = ART_AT.get(name);
+    if (at === undefined) return 1;
+    const now = performance.now();
+    let p = ART_K.get(name);
+    if (!p) ART_K.set(name, p = { k: now - at > 4000 ? 1 : 0, at: now });
+    p.k = Math.min(1, p.k + Math.min(34, now - p.at) / 900); p.at = now;
+    return p.k * p.k * (3 - 2 * p.k);
+};
+// the placeholder under a painting still on its way, small and kept
+const ghosts = new Map();
+function ghost(name) {
+    let g = ghosts.get(name);
+    if (!g) { g = document.createElement('canvas'); g.width = g.height = 64; paintPlaceholder(g.getContext('2d'), 64, 64, name); ghosts.set(name, g); }
+    return g;
+}
 let artFocus = {};
 const SCENE_LIGHT = {};     // layer name → light sampled from the painting
 
@@ -211,7 +232,7 @@ async function loadArt() {
         await Promise.all(Object.entries(m.layers || {}).map(([name, file]) => new Promise((done) => {
             const img = new Image();
             img.onload = () => {
-                ART.set(name, img); layerCache.delete(name); SCENE_LIGHT[name] = sampleLight(img);
+                ART.set(name, img); ART_AT.set(name, performance.now()); layerCache.delete(name); SCENE_LIGHT[name] = sampleLight(img);
                 done();
             };
             img.onerror = done;
@@ -589,22 +610,41 @@ const NOTES = [523, 587, 659, 784, 880, 1047, 1175, 1319];
 const sound = (() => {
     const FADE = 5, AHEAD = 2;
     let ac = null, master = null, bed = null, on = false, off = 0, buf = null, next = 0;
+    // the coda's bed: a dark, discordant take on the same music, run in step with it, silent until the coda
+    let dbuf = null, light = null, dark = null, gloom = false;
     const curve = (up) => Float32Array.from({ length: 64 }, (_, i) => Math.sin((up ? i : 63 - i) / 63 * Math.PI / 2));
+    // the dark pass's own gain, with the same fades as its light twin
+    function twin(at, fadeIn) {
+        const t = ac.createGain();
+        t.gain.value = fadeIn ? 0 : 1;
+        if (fadeIn) t.gain.setValueCurveAtTime(curve(true), at, FADE);
+        t.gain.setValueCurveAtTime(curve(false), at + buf.duration - FADE, FADE);
+        return t;
+    }
     function pass(at, fadeIn) {
         const src = ac.createBufferSource(), g = ac.createGain();
         src.buffer = buf;
         g.gain.value = fadeIn ? 0 : 1;
         if (fadeIn) g.gain.setValueCurveAtTime(curve(true), at, FADE);
         g.gain.setValueCurveAtTime(curve(false), at + buf.duration - FADE, FADE);
-        src.connect(g).connect(bed);
+        src.connect(g).connect(light);
         src.start(at); src.stop(at + buf.duration);
+        if (dbuf) {
+            const d = ac.createBufferSource();
+            d.buffer = dbuf; d.connect(twin(at, fadeIn)).connect(dark);
+            d.start(at); d.stop(at + buf.duration);
+        }
         next = at + buf.duration - FADE;
     }
     function start() {
         ac = new AudioContext();
         master = ac.createGain(); master.gain.value = 0; master.connect(ac.destination);
         bed = ac.createGain(); bed.gain.value = 0.25; bed.connect(master);
-        fetch('audio/little-warning.mp3?v=2').then(r => r.arrayBuffer()).then(a => ac.decodeAudioData(a))
+        light = ac.createGain(); light.gain.value = gloom ? 0 : 1; light.connect(bed);
+        dark = ac.createGain(); dark.gain.value = gloom ? 1 : 0; dark.connect(bed);
+        const load = (url) => fetch(url).then(r => r.arrayBuffer()).then(a => ac.decodeAudioData(a));
+        Promise.all([load('audio/fables-bed.mp3?v=1'), load('audio/fables-bed-dark.mp3?v=1').catch(() => null)])
+            .then(([b, d]) => { dbuf = d; return b; })
             .then(b => { buf = b; pass(ac.currentTime + 0.05, false); setInterval(() => { if (next - ac.currentTime < AHEAD) pass(next, true); }, 500); })
             .catch(() => {});
     }
@@ -642,6 +682,13 @@ const sound = (() => {
         o.start(t0); o.stop(t0 + dur + 0.05);
     }
     return {
+        // the coda: crossfade to the dark bed over a couple of seconds, and back after
+        dark(to) {
+            gloom = to;
+            if (!ac) return;
+            const t = ac.currentTime;
+            for (const [g, v] of [[light, to ? 0 : 1], [dark, to ? 1 : 0]]) { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(v, t, 0.9); }
+        },
         toggle() {
             if (!ac) start();
             on = !on;
@@ -659,22 +706,9 @@ const sound = (() => {
     };
 })();
 
-// Begin and Continue: hovering stops the underline's pulse where it is and eases it in to full width
-for (const btn of [startBtn, nextBtn]) {
-    const line = btn.querySelector('.line');
-    let anim = null;
-    const ease = (to, ms, easing, done) => {
-        const from = new DOMMatrix(getComputedStyle(line).transform).a;
-        anim?.cancel();
-        line.classList.add('held');
-        anim = line.animate([{ transform: `scaleX(${from})` }, { transform: `scaleX(${to})` }], { duration: ms, easing, fill: 'forwards' });
-        if (done) anim.onfinish = done;
-    };
-    btn.addEventListener('pointerenter', () => ease(1, 450, 'cubic-bezier(0.55, 0, 1, 0.45)'));
-    btn.addEventListener('pointerleave', () => ease(0.03, 600, 'ease-in-out', () => { anim.cancel(); anim = null; line.classList.remove('held'); }));
-}
+// (Begin and Continue's underline on hover: underline.js, shared by every underlined button and link)
 
-$('aiHome').addEventListener('click', () => { if (aboutOpen) closeAbout(); show(0); });
+$('aiHome').addEventListener('click', () => { location.href = '/fables/'; });   // Fables in the header goes to the landing page
 
 const soundBtn = $('aiSound');
 const SOUND_OFF = 'aislop-sound-off';     // shared by every chapter
@@ -695,6 +729,36 @@ const panelEl = $('jyPanel'), sayEl = $('jyLine'), keysEl = $('jyKeys'), tipEl =
 const fs = FEATHERS.map(() => ({ gone: false, k: 0, sparks: [] }));
 let taken = 0, hover = -1;
 let hits = [];          // the coat's feathers on screen, last frame: { i, x0, y0, x1, y1, r }
+// The feathers held up in a row (pages 2 and 3): the one under the pointer, or tapped, shows
+// whose it is and its colour in a small glass box above it.
+let rowHits = [], rowHover = -1;
+const rowTipEl = $('jyRowTip');
+function pickRow(x, y) {
+    for (const h of rowHits) {
+        const dx = h.x1 - h.x0, dy = h.y1 - h.y0;
+        const u = Math.max(0, Math.min(1, ((x - h.x0) * dx + (y - h.y0) * dy) / (dx * dx + dy * dy || 1)));
+        if (Math.hypot(x - h.x0 - u * dx, y - h.y0 - u * dy) < h.r) return h.i;
+    }
+    return -1;
+}
+function rowTip(i) {
+    if (i === rowHover) return;
+    rowHover = i;
+    rowTipEl.classList.toggle('on', i >= 0);
+    if (i < 0) return;
+    const f = FEATHERS[i];
+    rowTipEl.innerHTML = `<b>${f.owner}</b>${f.tint}`;
+    rowTipEl.style.setProperty('--c', f.colour);
+    placeRowTip();
+}
+/** Above the feather's tip, kept inside the screen. */
+function placeRowTip() {
+    const h = rowHits.find((q) => q.i === rowHover);
+    if (!h) return;
+    const w = rowTipEl.offsetWidth / 2 + 8;
+    const x = Math.max(w, Math.min(innerWidth - w, (h.x0 + h.x1) / 2));
+    rowTipEl.style.transform = `translate(${x}px, ${Math.max(70, Math.min(h.y0, h.y1) - 14)}px) translate(-50%, -100%)`;
+}
 
 function say(html) {
     sayEl.innerHTML = html;
@@ -742,7 +806,7 @@ function resetFeathers() {
     for (const f of fs) Object.assign(f, { gone: false, k: 0, sparks: [] });
     taken = 0;
     for (const b of keysEl.children) b.disabled = false;
-    say('Tap a feather on the jay.');
+    say('');     // no prompt: the panel stays out of sight until a feather is taken
 }
 resetFeathers();
 
@@ -783,17 +847,28 @@ function showPanel(on) {
     if (taken === FEATHERS.length) nextBtn.classList.add('ready');
 }
 
-/** The coat feather under a point on screen, or -1 (the topmost, drawn last, wins). */
+/** The coat feather under a point on screen, or -1. A feather's own (widened) shape wins,
+    the topmost first; failing that, a tap anywhere on his plumage (the fan behind, the gaps
+    between) takes the nearest feather still on him, within half a feather's length. */
 function pick(x, y) {
+    let best = -1, bestD = Infinity;
     for (let k = hits.length - 1; k >= 0; k--) {
         const h = hits[k], dx = h.x1 - h.x0, dy = h.y1 - h.y0;
         const u = Math.max(0, Math.min(1, ((x - h.x0) * dx + (y - h.y0) * dy) / (dx * dx + dy * dy || 1)));
-        if (Math.hypot(x - h.x0 - u * dx, y - h.y0 - u * dy) < h.r) return h.i;
+        const d = Math.hypot(x - h.x0 - u * dx, y - h.y0 - u * dy);
+        if (d < h.r * 1.6) return h.i;
+        const reach = Math.hypot(dx, dy) * 0.5;
+        if (d < reach && d < bestD) { bestD = d; best = h.i; }
     }
-    return -1;
+    return best;
 }
 
 addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'mouse' && rowHits.length && phase === 'watch' && !aboutOpen) {
+        const r = e.target === canvas ? pickRow(e.clientX, e.clientY) : -1;
+        rowTip(r);
+        canvas.style.cursor = r >= 0 ? 'pointer' : '';
+    }
     if (panelEl.hidden || phase !== 'watch') return;
     const i = pick(e.clientX, e.clientY);
     hover = i;
@@ -826,6 +901,7 @@ function setMore(n) {
 
 function setPhase(p) {
     phase = p;
+    rowTip(-1);
     document.body.classList.toggle('reading', p === 'read');
     const b = BEATS[beat];
     if (p === 'watch' && fade >= 1) sceneT = 0;
@@ -851,11 +927,12 @@ function show(i, startPhase = 'read') {
         keepLayers(scene, prevScene);
     }
     document.body.classList.toggle('on-card', !!b.card);
-    titleCard.hidden = b.card !== 'title';
-    moralCard.hidden = b.card !== 'moral';
+    // (leaving a card, its contents stay as they are while it fades: hiding them at once shrank the card to a small empty box)
+    if (b.card) { titleCard.hidden = b.card !== 'title'; moralCard.hidden = b.card !== 'moral'; }
     startBtn.querySelector('span').firstChild.nodeValue = b.card === 'moral' ? 'Read it again' : 'Begin';
     numEl.textContent = b.card || b.coda ? '' : String(i);
     document.body.classList.toggle('coda', !!b.coda);
+    sound.dark(!!b.coda);
     // once the coda has been read, the moral card shows its third part, the caution
     if (b.coda) document.body.classList.add('coda-seen');
     centreInk(numEl);
@@ -898,6 +975,8 @@ veil.addEventListener('click', advance);
 canvas.addEventListener('click', (e) => {
     const b = BEATS[beat];
     if (b.feathers && phase === 'watch') { const i = pick(e.clientX, e.clientY); if (i >= 0) take(i); return; }
+    // a feather in the row: show whose it is (a tap elsewhere puts the box away and moves on)
+    if (rowHits.length && phase === 'watch') { const i = pickRow(e.clientX, e.clientY); if (i >= 0) { rowTip(i); return; } }
     if (!b.card) advance();
 });
 addEventListener('keydown', (e) => {
@@ -918,7 +997,7 @@ function openAbout() {
     requestAnimationFrame(() => aboutEl.classList.add('open'));
     playRadical();
     setTimeout(() => { if (aboutOpen) aboutCovered = true; }, 650);
-    $('aiAboutClose').focus();
+    aboutOpenBtn.setAttribute('aria-label', 'Close');
 }
 function closeAbout() {
     aboutOpen = false;
@@ -926,7 +1005,7 @@ function closeAbout() {
     aboutEl.classList.remove('open');
     document.body.classList.remove('about');
     setTimeout(() => { if (!aboutOpen) { aboutEl.hidden = true; radical?.pause(); } }, 600);
-    aboutOpenBtn.focus();
+    aboutOpenBtn.setAttribute('aria-label', 'About');
 }
 let radical = null, radicalLoading = false;
 async function playRadical() {
@@ -937,15 +1016,15 @@ async function playRadical() {
         await import('https://cdn.jsdelivr.net/npm/lottie-web@5.12.2/build/player/lottie_light.min.js');
         radical = window.lottie.loadAnimation({
             container: $('aiRadical'), renderer: 'svg', loop: false, autoplay: aboutOpen,
-            path: 'art/radical-logo.json?v=2',
+            path: 'art/radical-logo.json?v=5',
             rendererSettings: { preserveAspectRatio: 'xMinYMid meet' },
         });
         radical.addEventListener('complete', () => radical.goToAndPlay(120, true));
         radical.addEventListener('DOMLoaded', () => radical.renderer.svgElement.setAttribute('viewBox', '191 271 1607 452'));
     } catch (e) { radicalLoading = false; }
 }
-aboutOpenBtn.addEventListener('click', openAbout);
-$('aiAboutClose').addEventListener('click', closeAbout);
+// one button: About when the sheet is shut, Close when it is open, so it never moves or re-fades
+aboutOpenBtn.addEventListener('click', () => (aboutOpen ? closeAbout() : openAbout()));
 aboutEl.addEventListener('click', (e) => { if (!e.target.closest('a, button')) closeAbout(); });
 
 // ── Pointer parallax ────────────────────────────────────────────────────────
@@ -1000,7 +1079,9 @@ function drawScene(name, alpha, t, st, scale = 1) {
     ctx.setTransform(DPR * tr.z, 0, 0, DPR * tr.z, DPR * tr.x, DPR * tr.y);
     ctx.globalAlpha = alpha;
     // the pointer, plus a slow drift so a still screen (or a phone) still shows the depth
-    ctx.drawImage(depthLayer(back, px + Math.sin(t * 0.21) * 0.25, py + Math.sin(t * 0.17 + 1) * 0.15), 0, 0, LW, LH);
+    const k = ART.has(back) ? artIn(back) : 0;
+    if (k < 1) ctx.drawImage(ghost(back), 0, 0, LW, LH);
+    if (k > 0) { ctx.globalAlpha = alpha * k; ctx.drawImage(depthLayer(back, px + Math.sin(t * 0.21) * 0.25, py + Math.sin(t * 0.17 + 1) * 0.15), 0, 0, LW, LH); ctx.globalAlpha = alpha; }
     const T = ctx.getTransform();
     const toScreen = (x, y) => [(T.a * x + T.c * y + T.e) / DPR, (T.b * x + T.d * y + T.f) / DPR];
 
@@ -1057,6 +1138,7 @@ function drawScene(name, alpha, t, st, scale = 1) {
             ctx.save();
             ctx.translate(jx, jy);
             ctx.scale(flip ? -sz : sz, sz);
+            ctx.globalAlpha *= m.shown;
             ctx.drawImage(img, b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
             ctx.restore();
         }
@@ -1093,6 +1175,7 @@ function drawScene(name, alpha, t, st, scale = 1) {
         }
     }
     // the birds' own feathers, held up in a row (on page 3 only the ones he hasn't taken yet)
+    if (main) rowHits = [];
     if (S.row) {
         const row = FEATHERS.map((_, i) => i).filter((i) => !S.row.left || !GATHERED.includes(i));
         // on a tall screen a long row wraps in two, lower down, so each feather stays big
@@ -1111,15 +1194,18 @@ function drawScene(name, alpha, t, st, scale = 1) {
             // its own sway in place of the painting's shift (screen px back into the layer)
             const sw = SWAY[i], dx = (sw.x - tr.ox) / tr.z, dy = (sw.y - tr.oy) / tr.z;
             const sp = { x: cx + u * gap + dx, y: cy + len / 2 + bob + dy, a: u * 0.06 + Math.sin(t * 0.7 + i) * 0.03 + sw.vx * 0.0006, len };
-            drawFeather(i, sp.x, sp.y, sp.a, sp.len, 0.55 + 0.2 * Math.sin(t * 1.2 + i), 1, false, back);
+            const up = main && rowHover === i ? 1 : 0;
+            drawFeather(i, sp.x, sp.y, sp.a, sp.len * (1 + up * 0.06), 0.55 + 0.2 * Math.sin(t * 1.2 + i) + up * 0.7, 1, false, back);
             if (main && fade >= 1) {
                 const [x0, y0] = toScreen(sp.x, sp.y);
                 const [x1, y1] = toScreen(sp.x + Math.sin(sp.a) * sp.len, sp.y - Math.cos(sp.a) * sp.len);
+                rowHits.push({ i, x0, y0, x1, y1, r: sp.len * 0.21 * T.a / DPR });
                 shedAlong(x0, y0, x1, y1, f.colour, 1.6);
             }
         });
     }
     ctx.restore();
+    if (main && rowHover >= 0) placeRowTip();
 
     if (S.dim) {
         ctx.setTransform(DPR, 0, 0, DPR, 0, 0);

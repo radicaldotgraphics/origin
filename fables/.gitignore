@@ -1,0 +1,13 @@
+# Chapters IV–VIII are not released: their pages and scripts stay local so the URLs
+# (/fables/ant, /goose, /hare, /wind, /fleece) do not exist on the live site.
+# To launch one, delete its two lines here and add it to CHAPTERS in warm.js.
+/ant/
+/ant.js
+/goose/
+/goose.js
+/hare/
+/hare.js
+/wind/
+/wind.js
+/fleece/
+/fleece.js

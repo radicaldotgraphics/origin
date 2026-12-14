@@ -18,7 +18,7 @@
    the mask are live (they blink, bob and speak) unless a scene lists them
    as baked into its art. */
 
-import { loadMask, maskReady, renderMask, tuneMouth, setMaskWords } from './mask3d.js?v=39';
+import { loadMask, maskReady, renderMask, setMaskWords } from './mask3d.js?v=65';
 import { loadFox, foxReady, renderFox, FOX_BOX } from './fox3d.js?v=25';
 
 // ── Story ───────────────────────────────────────────────────────────────────
@@ -27,38 +27,42 @@ const BEATS = [
     { card: 'title', scene: 'title' },
     {
         scene: 'theater',
-        line: 'One night, a hungry fox crept into an empty theater, seeking what scraps he might find.',
-        sub: 'The benches stood empty, though the footlights yet held their warmth.',
+        line: 'Late one evening, a hungry fox slipped into a theater nosing for scraps.',
+        sub: 'The benches stood empty; the footlights still held their warmth.',
     },
     {
         scene: 'props',
-        line: 'Behind the stage, amidst crowns and wooden swords, the fox chanced upon a curious face.',
-        sub: 'Never had the fox beheld a face so fair. Golden of hue, serene of countenance, and seemingly without flaw.',
+        line: 'Backstage, among the crowns and wooden swords, the fox came upon a face.',
+        sub: 'It was the most beautiful face the fox had ever seen. Calm and serene, perfect in every way.',
     },
     {
         scene: 'ask', ask: true,
-        line: 'The fox addressed the face, and the face answered back.',
+        line: 'The fox spoke to it. And the face spoke back.',
     },
     {
         scene: 'ask', ask: true,
-        line: 'The mask answered boldly, as if it held all the wisdom of the world.',
-        sub: 'Yet the fox soon marked that never once did it say, “<em>I know not</em>.”',
+        line: 'The mask seemed to know everything, and confidently answered each inquiry…',
+        sub: 'yet the fox noticed it never once said “<em>I do not know</em>.”',
     },
     {
         scene: 'behind',
-        line: 'And so the fox stole ’round, determined to discover what lay behind the fair face.',
-        sub: 'The fox found naught but an empty hollow, and within it a guess upon the next word, and then another, and another.',
+        line: 'So the curious fox stole round behind the mask, to see what manner of face lay hid.',
+        sub: 'There was nothing there but a hollow. And in that hollow, a guess at the next word, then the next, and the next.',
     },
     {
         scene: 'ask',
-        line: '“A fair and handsome face indeed,” mused the fox.',
-        sub: '“Pity it is wanting a brain.”',
+        line: '“What a pity,” said he,',
+        sub: '“that so fair a face should lack a brain.”',
     },
     { card: 'moral', scene: 'moral' },
     // the coda: past the moral, a darker page or two (the Coda button on the moral card)
-    { coda: true, scene: 'coda', line: 'The fox had seen the emptiness laid plain.' },
+    { coda: true, scene: 'coda', line: 'The fox turned to go, and the mask called after him: “Clever fox. No one has ever seen you as clearly as me.”', sub: 'The fox stopped.' },
     { coda: true, scene: 'coda', line: 'Yet come morning, the fox lay curled beside the mask, basking in the warmth of agreement &amp; praise.' },
 ];
+
+// On a tall phone the fox at the edge of the frame sits up, larger, his feet
+// just below the screen's bottom edge (0.955 of the layer), so he stays in the scene
+const PHONE_FOX = { tallX: 0.17, tallY: 0.985, tallS: 0.34 };
 
 // Live characters per scene, in layer fractions. s is height as a fraction
 // of the layer's height. depth says which parallax plane they ride on.
@@ -68,18 +72,20 @@ const SCENES = {
                fox: { x: 0.5, y: 0.79, s: 0.15, depth: 0.7 } },   // the mask first appears backstage
     props:   { layers: ['propsBack', 'propsTable', 'propsFg'], dust: 1, scraps: 0.5,
                mask: { x: 0.6, y: 0.555, s: 0.26, depth: 0.7 },
-               fox: { x: 0.17, y: 1.04, s: 0.5, depth: 1.15 } },
+               fox: { x: 0.17, y: 1.04, s: 0.5, depth: 1.15, ...PHONE_FOX } },
     ask:     { layers: ['askBack'], dust: 0.8, scraps: 0.2,
                mask: { x: 0.62, y: 0.47, s: 0.34, depth: 0.7 },
-               fox: { x: 0.15, y: 1.06, s: 0.52, depth: 1.15 } },
+               fox: { x: 0.15, y: 1.06, s: 0.52, depth: 1.15, ...PHONE_FOX } },
     behind:  { layers: ['behindBack'], dust: 0.6, scraps: 0, words: true,
                mask: { x: 0.5, y: 0.47, s: 0.4, depth: 0.7, back: true },
-               fox: { x: 0.12, y: 1.06, s: 0.46, depth: 1.15 } },
+               fox: { x: 0.12, y: 1.06, s: 0.46, depth: 1.15, ...PHONE_FOX } },
     // the coda: close in on the stage at dawn, the fox large and the mask beside him at his shoulder
     coda:    { layers: ['askBack'], dust: 0.5, scraps: 0,
                fox: { x: 0.42, tallX: 0.2, y: 0.95, s: 0.7, depth: 1.0, face: 0.6, big: true },
-               // fromFox: the mask's x beside the fox, in layer heights; a lower depth puts it behind him
-               mask: { fromFox: 0.145, y: 0.509, s: 0.468, depth: 0.95, lean: -0.25, big: true } },
+               // fromFox: the mask's x beside the fox, in layer heights; a lower depth puts it behind him;
+               // eyes: black dust fills its eye holes (mask3d.js)
+               // (a quarter larger than it was, grown from its base: taller over the fox, its foot where it stood)
+               mask: { fromFox: 0.145, y: 0.4505, s: 0.585, depth: 0.95, lean: -0.25, big: true, eyes: true } },
     moral:   { layers: ['stageBack', 'curtains', 'seats'], dust: 0.7, scraps: 1, dim: 0.55,
                mask: { x: 0.61, y: 0.715, s: 0.05, depth: 0.6, lean: -0.1 },
                fox: { x: 0.3, y: 0.79, s: 0.15, depth: 0.7 } },
@@ -89,9 +95,9 @@ const SCENES = {
 // art: true means x/y are fractions of the image itself (so the fox stands on
 // the painted floor at any screen shape); without it they are layer fractions.
 const ART_CHARS = {
-    theater: { fox: { x: 0.5, y: 0.815, s: 0.3, depth: 0.35, art: true } },
+    theater: { fox: { x: 0.5, y: 0.815, s: 0.3, depth: 0.35, art: true, tallK: 1.5 } },
     props:   { mask: { x: 0.585, y: 0.6, s: 0.28, depth: 0.35, art: true } },
-    ask:     { mask: { x: 0.6, y: 0.47, s: 0.58, depth: 0.5, tallY: 0.41, art: true } },
+    ask:     { mask: { x: 0.6, y: 0.47, s: 0.58, depth: 0.5, tallY: 0.41, art: true, tallK: 0.9 } },
     behind:  { mask: { x: 0.45, y: 0.47, s: 0.58, depth: 0.4, back: true, tallY: 0.41, art: true } },
     moral:   { fox: { x: 0.36, y: 0.815, s: 0.15, depth: 0.35, art: true },
                mask: { x: 0.56, y: 0.47, s: 0.58, depth: 0.35, lean: -0.1, art: true } },
@@ -384,6 +390,36 @@ const PAINT = {
 // ── Real art (optional) ─────────────────────────────────────────────────────
 
 const ART = new Map();      // layer name → HTMLImageElement
+const ART_AT = new Map();   // layer name → when its painting arrived: it fades in from then
+// The fade moves by frames drawn, not by the clock: a slow frame while the art decodes holds
+// the fade where it is instead of skipping it ahead. Art that arrived long before it is first drawn shows at once.
+const ART_K = new Map();
+const artIn = (name) => {
+    const at = ART_AT.get(name);
+    if (at === undefined) return 1;
+    const now = performance.now();
+    let p = ART_K.get(name);
+    if (!p) ART_K.set(name, p = { k: now - at > 4000 ? 1 : 0, at: now });
+    p.k = Math.min(1, p.k + Math.min(34, now - p.at) / 900); p.at = now;
+    return p.k * p.k * (3 - 2 * p.k);
+};
+// the hand-painted stand-in under a painting still on its way, at half size and kept
+const ghosts = new Map();
+function ghost(name) {
+    let g = ghosts.get(name);
+    if (!g) {
+        g = document.createElement('canvas'); g.width = Math.round(LW / 2); g.height = Math.round(LH / 2);
+        const c = g.getContext('2d'); c.scale(0.5, 0.5); PAINT[name]?.(c, LW, LH); ghosts.set(name, g);
+    }
+    return g;
+}
+// the fox and the mask: when each 3D model came in, so it crossfades from its drawn stand-in
+const modelAt = {};
+const modelIn = (key, ready) => {
+    if (!ready) return 0;
+    modelAt[key] ??= performance.now();
+    const k = Math.min(1, (performance.now() - modelAt[key]) / 700); return k * k * (3 - 2 * k);
+};
 let artBaked = new Set();   // scenes whose fox/mask are painted into the art
 let artHide = new Set();    // painted layers the art already covers
 let artFocus = {};          // layer → x fraction to keep centred when cropped
@@ -422,7 +458,7 @@ async function loadArt() {
         artFocus = m.focus || {};
         await Promise.all(Object.entries(m.layers || {}).map(([name, file]) => new Promise((done) => {
             const img = new Image();
-            img.onload = () => { ART.set(name, img); layerCache.delete(name); SCENE_LIGHT[name] = sampleLight(img); done(); };
+            img.onload = () => { ART.set(name, img); ART_AT.set(name, performance.now()); layerCache.delete(name); SCENE_LIGHT[name] = sampleLight(img); done(); };
             img.onerror = done;
             img.src = 'art/' + file;
         })));
@@ -553,8 +589,8 @@ function charSpec(name, who) {
     // (half-widths as drawn: the fox is about 0.22·s·LH, the mask about 0.16·s·LH)
     const m = Math.max(0.14, 0.04 + (who === 'fox' ? 0.22 : 0.16) * spec.s * LH / LW);
     const x = Math.min(1 - m, Math.max(m, (f.x + spec.x * f.w) / LW));
-    // and big floating masks come down a size on phones
-    const s = spec.s * (W / H < 0.8 && spec.s > 0.25 ? 0.75 : 1);
+    // and big floating masks come down a size on phones (tallK: by how much, if not 0.75)
+    const s = spec.s * (W / H < 0.8 && spec.s > 0.25 ? spec.tallK ?? 0.75 : 1);
     // a tall phone can lift a character into the space it has (tallY is a
     // screen fraction, used instead of its place in the art)
     const y = W / H < 0.8 && spec.tallY ? spec.tallY : (f.y + spec.y * f.h) / LH;
@@ -987,17 +1023,32 @@ const sound = (() => {
     const AHEAD = 2;     // schedule the next pass this many seconds early
     let ac = null, master = null, bed = null, on = false, off = 0;
     let buf = null, next = 0;
+    // the coda's bed: a dark, discordant take on the same music, run in step with it, silent until the coda
+    let dbuf = null, light = null, dark = null, gloom = false;
     // Equal-power curves so the overlap doesn't dip or bulge in loudness
     const curve = (up) => Float32Array.from({ length: 64 }, (_, i) =>
         Math.sin((up ? i : 63 - i) / 63 * Math.PI / 2));
+    // the dark pass's own gain, with the same fades as its light twin
+    function twin(at, fadeIn) {
+        const t = ac.createGain();
+        t.gain.value = fadeIn ? 0 : 1;
+        if (fadeIn) t.gain.setValueCurveAtTime(curve(true), at, FADE);
+        t.gain.setValueCurveAtTime(curve(false), at + buf.duration - FADE, FADE);
+        return t;
+    }
     function pass(at, fadeIn) {
         const src = ac.createBufferSource(), g = ac.createGain();
         src.buffer = buf;
         g.gain.value = fadeIn ? 0 : 1;
         if (fadeIn) g.gain.setValueCurveAtTime(curve(true), at, FADE);
         g.gain.setValueCurveAtTime(curve(false), at + buf.duration - FADE, FADE);
-        src.connect(g).connect(bed);
+        src.connect(g).connect(light);
         src.start(at); src.stop(at + buf.duration);
+        if (dbuf) {
+            const d = ac.createBufferSource();
+            d.buffer = dbuf; d.connect(twin(at, fadeIn)).connect(dark);
+            d.start(at); d.stop(at + buf.duration);
+        }
         next = at + buf.duration - FADE;
     }
     function keepLooping() {
@@ -1007,7 +1058,11 @@ const sound = (() => {
         ac = new AudioContext();
         master = ac.createGain(); master.gain.value = 0; master.connect(ac.destination);
         bed = ac.createGain(); bed.gain.value = 0.25; bed.connect(master);
-        fetch('audio/little-warning.mp3?v=2').then(r => r.arrayBuffer()).then(a => ac.decodeAudioData(a))
+        light = ac.createGain(); light.gain.value = gloom ? 0 : 1; light.connect(bed);
+        dark = ac.createGain(); dark.gain.value = gloom ? 1 : 0; dark.connect(bed);
+        const load = (url) => fetch(url).then(r => r.arrayBuffer()).then(a => ac.decodeAudioData(a));
+        Promise.all([load('audio/fables-bed.mp3?v=1'), load('audio/fables-bed-dark.mp3?v=1').catch(() => null)])
+            .then(([b, d]) => { dbuf = d; return b; })
             .then(b => { buf = b; pass(ac.currentTime + 0.05, false); setInterval(keepLooping, 500); })
             .catch(() => {});
     }
@@ -1045,6 +1100,13 @@ const sound = (() => {
         o.start(t0); o.stop(t0 + dur + 0.05);
     }
     return {
+        // the coda: crossfade to the dark bed over a couple of seconds, and back after
+        dark(to) {
+            gloom = to;
+            if (!ac) return;
+            const t = ac.currentTime;
+            for (const [g, v] of [[light, to ? 0 : 1], [dark, to ? 1 : 0]]) { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(v, t, 0.9); }
+        },
         toggle() {
             if (!ac) start();
             on = !on;
@@ -1061,27 +1123,10 @@ const sound = (() => {
     };
 })();
 
-// Begin and Continue: hovering stops the underline's pulse where it is and eases it in to full width
-for (const btn of [$('aiStart'), $('aiNext')]) {
-    const line = btn.querySelector('.line');
-    let anim = null;
-    const ease = (to, ms, easing, done) => {
-        const from = new DOMMatrix(getComputedStyle(line).transform).a;
-        anim?.cancel();
-        line.classList.add('held');
-        anim = line.animate([{ transform: `scaleX(${from})` }, { transform: `scaleX(${to})` }],
-                { duration: ms, easing, fill: 'forwards' });
-        if (done) anim.onfinish = done;
-    };
-    // hover overrides the pulse: ease in to full width; leaving eases back and resumes it
-    btn.addEventListener('pointerenter', () => ease(1, 450, 'cubic-bezier(0.55, 0, 1, 0.45)'));
-    btn.addEventListener('pointerleave', () => ease(0.03, 600, 'ease-in-out', () => {
-        anim.cancel(); anim = null; line.classList.remove('held');
-    }));
-}
+// (Begin and Continue's underline on hover: underline.js, shared by every underlined button and link)
 
 // the header's "Fables" goes back to the landing page (the title card)
-$('aiHome').addEventListener('click', () => { if (aboutOpen) closeAbout(); show(0); });
+$('aiHome').addEventListener('click', () => { location.href = '/fables/'; });   // Fables in the header goes to the landing page
 
 const soundBtn = $('aiSound');
 const SOUND_OFF = 'aislop-sound-off';     // shared by every chapter
@@ -1141,18 +1186,20 @@ function show(i, startPhase = 'read') {
     }
 
     document.body.classList.toggle('on-card', !!b.card);
-    titleCard.hidden = b.card !== 'title';
-    moralCard.hidden = b.card !== 'moral';
+    // (leaving a card, its contents stay as they are while it fades: hiding them at once shrank the card to a small empty box)
+    if (b.card) { titleCard.hidden = b.card !== 'title'; moralCard.hidden = b.card !== 'moral'; }
     startBtn.querySelector('span').firstChild.nodeValue = b.card === 'moral' ? 'Read it again' : 'Begin';
 
     numEl.textContent = b.card || b.coda ? '' : String(i);
     document.body.classList.toggle('coda', !!b.coda);
+    sound.dark(!!b.coda);
     // once the coda has been read, the moral card shows its third part, the caution
     if (b.coda) document.body.classList.add('coda-seen');
     centreInk(numEl);
     // the second sentence is set in place but hidden, so when it arrives it
     // reads as the end of the first, and nothing above it moves
-    lineEl.innerHTML = (b.line || '') + (b.sub ? ` <span class="sub">${b.sub}</span>` : '');
+    // (a first line that trails off in an ellipsis runs straight into the second, with no space)
+    lineEl.innerHTML = (b.line || '') + (b.sub ? `${/…$/.test(b.line || '') ? '' : ' '}<span class="sub">${b.sub}</span>` : '');
     setMore(startPhase === 'watch' && !!b.sub);
     askForm.hidden = !b.ask;
 
@@ -1210,7 +1257,7 @@ function openAbout() {
     playRadical();
     // once the sheet has faded in over the stage, stop drawing the stage
     setTimeout(() => { if (aboutOpen) aboutCovered = true; }, 650);
-    $('aiAboutClose').focus();
+    aboutOpenBtn.setAttribute('aria-label', 'Close');
 }
 function closeAbout() {
     aboutOpen = false;
@@ -1218,7 +1265,7 @@ function closeAbout() {
     aboutEl.classList.remove('open');
     document.body.classList.remove('about');
     setTimeout(() => { if (!aboutOpen) { aboutEl.hidden = true; radical?.pause(); } }, 600);
-    aboutOpenBtn.focus();
+    aboutOpenBtn.setAttribute('aria-label', 'About');
 }
 // The Radical logo: the site's Lottie, loaded the first time About opens. It
 // draws itself in each time, then repeats its loop from frame 120, as on the home page.
@@ -1231,7 +1278,7 @@ async function playRadical() {
         await import('https://cdn.jsdelivr.net/npm/lottie-web@5.12.2/build/player/lottie_light.min.js');
         radical = window.lottie.loadAnimation({
             container: $('aiRadical'), renderer: 'svg', loop: false, autoplay: aboutOpen,
-            path: 'art/radical-logo.json?v=2',
+            path: 'art/radical-logo.json?v=5',
             rendererSettings: { preserveAspectRatio: 'xMinYMid meet' },
         });
         radical.addEventListener('complete', () => radical.goToAndPlay(120, true));
@@ -1239,8 +1286,8 @@ async function playRadical() {
         radical.addEventListener('DOMLoaded', () => radical.renderer.svgElement.setAttribute('viewBox', '191 271 1607 452'));
     } catch (e) { radicalLoading = false; }
 }
-aboutOpenBtn.addEventListener('click', openAbout);
-$('aiAboutClose').addEventListener('click', closeAbout);
+// one button: About when the sheet is shut, Close when it is open, so it never moves or re-fades
+aboutOpenBtn.addEventListener('click', () => (aboutOpen ? closeAbout() : openAbout()));
 // a click anywhere on the sheet closes it, except on its links and buttons
 aboutEl.addEventListener('click', (e) => { if (!e.target.closest('a, button')) closeAbout(); });
 
@@ -1294,15 +1341,15 @@ function drawScene(name, alpha, t, st, scale = 1) {
         ctx.rotate((m.lean || 0) * 0 + Math.sin(t * 0.31) * 0.03);
         ctx.scale(r, r);
         const mo = { back: m.back && !(name === scene && phase === 'read'), speak: speaking ? speakLevel : 0, glow, alpha: 1 - (S.dim || 0) * 0.5 };
-        if (maskReady()) {
-            ctx.globalAlpha *= mo.alpha;
+        const km = modelIn('mask', maskReady()), a0 = ctx.globalAlpha;
+        if (km < 1) { ctx.globalAlpha = a0 * (1 - km); drawMask(ctx, t, mo); }
+        if (km > 0) {
+            ctx.globalAlpha = a0 * km * mo.alpha;
             light(ctx, 0, 0, 2.1, mo.back ? 'rgba(255,200,130,0.5)' : 'rgba(255,200,130,0.22)');
-            const img = renderMask(t, { ...mo, main: name === scene, lean: m.lean || 0, dim: S.dim || 0,
+            const img = renderMask(t, { ...mo, main: name === scene, lean: m.lean || 0, dim: S.dim || 0, eyes: !!m.eyes,
                 light: SCENE_LIGHT.stageBack,
                 px, py, pixels: 2.4 * r * tr.z * DPR });
             ctx.drawImage(img, -1.2, -1.2, 2.4, 2.4);
-        } else {
-            drawMask(ctx, t, mo);
         }
         maskScreen = { x: tr.x + mxF * LW * tr.z, y: tr.y + (myF * LH + bobY - r) * tr.z, r: r * tr.z,
             // where it would be with no pointer or bob: text anchors here, so it never moves with the mouse
@@ -1311,11 +1358,15 @@ function drawScene(name, alpha, t, st, scale = 1) {
     if (F && !baked) chars.push({ depth: F.depth, draw: (tr) => {
         const f = F;
         const walkX = f.walk ? -Math.min(0.5, Math.max(0, st - 1.5) * 0.035) : 0;
-        const fs = f.s * (!f.fixed && !f.big && W / H < 0.8 && f.s > 0.3 ? 0.6 : 1);
-        ctx.translate((foxX(f) + walkX) * LW, f.y * LH);
+        const phone = W / H < 0.8;
+        const fs = phone && f.tallS ? f.tallS : f.s * (!f.fixed && !f.big && phone && f.s > 0.3 ? 0.6 : 1);
+        ctx.translate((foxX(f) + walkX) * LW, (phone && f.tallS ? f.tallY : f.y) * LH);
         ctx.scale(fs, fs);
         ctx.scale(LH, LH);
-        if (foxReady()) {
+        const kf = modelIn('fox', foxReady()), a0 = ctx.globalAlpha;
+        if (kf < 1) { ctx.globalAlpha = a0 * (1 - kf); drawFox(ctx, t, { walk: f.walk || 0 }); }
+        if (kf > 0) {
+            ctx.globalAlpha = a0 * kf;
             // looks toward the mask, or the way it walks; feet at the origin
             const b = FOX_BOX;
             const img = renderFox(t, { face: f.walk ? -1.4 : (f.face ?? 0.75), walk: f.walk || 0,
@@ -1323,15 +1374,15 @@ function drawScene(name, alpha, t, st, scale = 1) {
                 px, py, mx, my, dim: S.dim || 0, main: name === scene, listen: speaking ? 1 : 0,
                 pixels: fs * LH * tr.z * DPR * (b.y1 - b.y0) });
             ctx.drawImage(img, b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
-        } else {
-            drawFox(ctx, t, { walk: f.walk || 0 });
         }
     } });
 
     const planes = sceneLayers(name).map((l) => ({ depth: DEPTH[l], draw: (tr) => {
         // the pointer, plus a slow drift so a still screen (or a phone) still shows the depth
         const dx = px + Math.sin(t * 0.21) * 0.25, dy = py + Math.sin(t * 0.17 + 1) * 0.15;
-        ctx.drawImage(depthLayer(l, dx, dy), 0, 0, LW, LH);
+        const k = ART.has(l) ? artIn(l) : 0;
+        if (k < 1) ctx.drawImage(ghost(l), 0, 0, LW, LH);
+        if (k > 0) { const a = ctx.globalAlpha; ctx.globalAlpha = a * k; ctx.drawImage(depthLayer(l, dx, dy), 0, 0, LW, LH); ctx.globalAlpha = a; }
     } })).concat(chars).sort((a, b) => a.depth - b.depth);
 
     for (const p of planes) {
@@ -1355,6 +1406,7 @@ let maskScreen = null;
 let last = performance.now();
 
 function frame(now) {
+    modelIn('mask', maskReady()); modelIn('fox', foxReady());    // note when each arrives
     // while the About sheet covers the stage, draw nothing (and let time stand still)
     if (aboutCovered) { last = now; requestAnimationFrame(frame); return; }
     const dt = Math.min(0.05, (now - last) / 1000);
@@ -1432,9 +1484,9 @@ addEventListener('resize', resize);
 resize();
 seedParticles();
 loadArt();
-loadMask('art/mask.glb?v=2');
-loadFox('art/fox.glb?v=2');
+// held until the title's art is in (or Begin is clicked): see preload.js
+(window.__fablesModels || Promise.resolve()).then(() => { loadMask('art/mask.glb?v=5'); loadFox('art/fox.glb?v=2'); });
 show(0);
 requestAnimationFrame(frame);
 
-window.aislop = { show, SCENES, ART, SCENE_LIGHT, mouth: tuneMouth };
+window.aislop = { show, SCENES, ART, SCENE_LIGHT };

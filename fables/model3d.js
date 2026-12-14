@@ -9,7 +9,7 @@
    Chapter IV's ant and grasshopper are rigged the same way, with feelers (their
    antennae) and the 'insect' habit; Chapter II's ram too, a pose per flock member.
 
-   createModel(url, { follow, breath, bob }) → { ready(), box, render(t, o) }
+   createModel(url, { follow, breath, bob, hover }) → { ready(), box, render(t, o) }
    Units: height 1, feet at y = 0; `box` is the area the render covers. */
 
 let THREE = null, Loader = null;
@@ -516,16 +516,26 @@ export function createModel(url, opt = {}) {
     // reflect: keep the model's own metalness map and give it something to
     // reflect (a soft studio room, tinted by the backdrop's light). The jay's
     // blue wing patch is the only metal, so only it really shines.
-    const { follow = 0.25, breath = 0.008, bob = 0, sheenAmt = 1, reflect = false, envAmt = 0.18, branch = null, rig = null, grade = null, unlit = 0, anim = null, room = 1 } = opt;
+    const { follow = 0.25, breath = 0.008, bob = 0, hover = 0, sheenAmt = 1, reflect = false, envAmt = 0.18, branch = null, rig = null, grade = null, unlit = 0, anim = null, room = 1, moves = null, reach = null, skins = null } = opt;
+    // skins: { name: url } other colour textures for the same mesh, picked per draw (o.skin), so one
+    // model can stand in for several people: one mesh, one rig, one set of clips
     // grade: [r, g, b] multiplied into the model's colour (warms a model the night lights turn blue)
     // unlit: 0..1, how far the colour shows as painted rather than as the scene's lights make it
-    let ready = false, renderer, scene, camera, pivot, hemi, key, rim, lamp, U, w = 0, h = 0;
-    let yaw = null, lean = 0, lit = false;
-    let mixer = null, clip = null;
+    let readyAt = 0, ready = false, renderer, scene, camera, pivot, hemi, key, rim, lamp, U, w = 0, h = 0;
+    let yaw = null, lean = 0, lit = false, litKey;
+    let mixer = null, clip = null, lookBones = null;
+    // moves: the model stands in a rest pose and now and then plays one part of a clip, picked at
+    // random from the current set, after a random wait (see the moves option where it's read)
+    const mv = moves && { set: moves.set || Object.keys(moves.sets)[0], acts: new Map(), rest: null, each: new Map(), hop: 0 };
+    // (each instance keeps its own clock: what it is playing, when it next moves, its weights)
+    const mvOf = (inst) => { let e = mv.each.get(inst); if (!e) mv.each.set(inst, e = { cur: null, last: null, nextAt: null, t: null, w: new Map() }); return e; };
+    const skinMats = [], skinTex = {};      // the materials whose colour map a skin replaces, and the skins loaded so far
+    let baseMap = null;
     const actions = new Map();      // name -> AnimationAction (setClip turns one on or off)
     // instances: one model drawn several times a frame (a flock), each with its own turn
     // and its own point in the clip (o.inst, o.phase); the mesh and textures are shared
     const yaws = new Map();
+    let yaw0 = 0;           // the turn the first instance was last drawn at
     const emissive = [];        // materials with an emission map (the jay's blue)
     const mats = [];            // materials that get the reflection map
     let bloom = null;           // made on the first frame that needs one
@@ -533,10 +543,14 @@ export function createModel(url, opt = {}) {
     let barkOf = null, branchOne = null, branchBoth = null;
     // a branch's twigs reach above his head and below his feet: a taller box
     if (branch) { box.y0 = -1.32; box.y1 = 0.28; }
+    // hover: it floats that far (in heights) off the ground, rising and falling, rocking a little
+    if (hover) box.y0 -= hover * 1.1;
     let half = 0.6;             // the box's half-width for the model alone; a branch reaches further right
 
     (async () => {
         try {
+            // preload.js holds the models back until the title screen's art is in (or Begin is clicked)
+            await (window.__fablesModels || Promise.resolve());
             await three();
             const gltf = await Loader.loadAsync(url), model = gltf.scene;
             // anim: play the model's own clips, looping: a name, true for the first, or a list of
@@ -551,6 +565,19 @@ export function createModel(url, opt = {}) {
                 clip = clips.length === 1 ? clips[0] : null;
                 mixer.setTime(0);
             }
+            // moves: { rest: [clip, time], parts: { name: [clip, from, to] }, sets: { name: [parts] },
+            //          gap: { set: [least, most] seconds between moves }, set: the one to start in }
+            // Every action is held still (paused) and given its time and weight each frame: the rest
+            // pose and one part at a time, cross-faded, so a part needn't start or end at the rest pose
+            if (mv && gltf.animations.length) {
+                mixer = new THREE.AnimationMixer(model);
+                const find = (n) => gltf.animations.find((c) => c.name === n) || gltf.animations[0];
+                const hold = (c) => { const a = mixer.clipAction(c); a.play(); a.paused = true; a.setEffectiveWeight(0); return a; };
+                mv.rest = hold(find(moves.rest[0]).clone());
+                mv.rest.time = moves.rest[1]; mv.rest.setEffectiveWeight(1);
+                for (const [, [cn]] of Object.entries(moves.parts)) if (!mv.acts.has(cn)) mv.acts.set(cn, hold(find(cn)));
+                mixer.update(0);
+            }
             U = { uSheen: { value: sheenAmt }, uSheenKey: { value: new THREE.Color('#ffd49a') }, uSheenRim: { value: new THREE.Color('#7fc7c4') },
                   uTime: { value: 0 }, uCell: { value: 70 }, uGlowOnly: { value: 0 }, uGlitter: { value: 1 },
                   uUnlit: { value: unlit }, uUnlitGain: { value: 1.5 } };
@@ -559,6 +586,7 @@ export function createModel(url, opt = {}) {
                 m.frustumCulled = false;
                 if (!(reflect && m.material.metalnessMap)) m.material.metalness = 0;
                 if (grade) m.material.color.multiply(new THREE.Color().setRGB(...grade));
+                if (skins && m.material.map) { skinMats.push(m.material); baseMap = baseMap || m.material.map; }
                 if (reflect) mats.push(m.material);
                 if (m.material.emissiveMap) emissive.push(m.material);
                 // glitter cells: 70 across the mesh's height, in its own (quantized) units
@@ -657,6 +685,9 @@ export function createModel(url, opt = {}) {
             const r = Math.hypot(s.x, s.z) / 2 / s.y * 1.04 * room;
             box.x0 = -r; box.x1 = r; half = r;
             if (room !== 1) box.y0 = -1.06 - (room - 1) * 0.6;
+            // reach: how far its clips throw its arms, in heights: { x: to either side, top: above its feet }
+            box.body = r;     // its width at rest, for keeping it in frame
+            if (reach) { const rx = Math.max(r, reach.x || 0); box.x0 = -rx; box.x1 = rx; half = rx; if (reach.top) box.y0 = -reach.top; }
 
             scene = new THREE.Scene();
             scene.add(pivot);
@@ -684,7 +715,14 @@ export function createModel(url, opt = {}) {
                 pm.dispose();
                 for (const mat of mats) { mat.envMap = env; mat.envMapIntensity = envAmt; mat.needsUpdate = true; }
             }
-            ready = true;
+            // the skins: loaded like the model's own map (a glTF texture isn't flipped)
+            if (baseMap && skins) await Promise.all(Object.entries(skins).map(async ([name, src]) => {
+                const tx = await new THREE.TextureLoader().loadAsync(src);
+                tx.flipY = false; tx.colorSpace = THREE.SRGBColorSpace; tx.channel = baseMap.channel;
+                tx.wrapS = baseMap.wrapS; tx.wrapT = baseMap.wrapT; tx.anisotropy = baseMap.anisotropy;
+                skinTex[name] = tx;
+            }));
+            ready = true; readyAt = performance.now();
         } catch (err) {
             console.warn('3D model unavailable:', url, err);
         }
@@ -709,18 +747,44 @@ export function createModel(url, opt = {}) {
         const pw = Math.round(ph * (box.x1 - box.x0) / (box.y1 - box.y0));
         if (ph !== h || pw !== w) { renderer.setSize(pw, ph, false); w = pw; h = ph; }
         const face = o.face ?? 0, inst = o.inst ?? 0;
-        yaw = yaws.get(inst) ?? face;
+        // o.key (the scene it stands in): each scene keeps its own turn, so a new scene starts
+        // it already facing its way there, not swinging round from where the last one left it
+        const id = o.key == null ? inst : o.key + '|' + inst;
+        yaw = yaws.get(id) ?? (o.key == null ? face : face + (o.main !== false ? (o.px || 0) * follow : 0));
         if (o.main !== false) {
             yaw += (face + o.px * follow - yaw) * 0.05;
             if (!inst) lean += (o.py * 0.04 - lean) * 0.05;
         }
-        yaws.set(inst, yaw);
-        if (mixer) mixer.setTime(clip ? (t + (o.phase || 0)) % clip.duration : t + (o.phase || 0));
+        yaws.set(id, yaw);
+        if (!inst) yaw0 = yaw;
+        if (mv && mixer) stepMoves(t, inst, o);
+        else if (mixer) mixer.setTime(clip ? (t + (o.phase || 0)) % clip.duration : t + (o.phase || 0));
+        if (baseMap) { const tex = skinTex[o.skin] || baseMap; for (const mat of skinMats) if (mat.map !== tex) mat.map = tex; }
+        // o.look (0..1): a standing figure looks about, slowly and each in its own time: the head
+        // turns and tips, the neck and chest following a little (laid over the clip's own pose)
+        if (o.look && mixer) {
+            if (!lookBones) lookBones = [[/Head$/, 1], [/Neck$/, 0.5], [/Spine2$/, 0.25]].map(([re, k]) => { let b = null; pivot.traverse((n) => { if (!b && n.isBone && re.test(n.name)) b = n; }); return [b, k]; }).filter((e) => e[0]);
+            const ph = t * 0.5 + (o.phase || 0) * 7 + inst * 3.1;
+            // (two slow sines, pushed toward their ends so it reads as look, hold, look away)
+            const w = Math.sin(ph) * 0.65 + Math.sin(ph * 0.61 + 1.7) * 0.35, turn = Math.sign(w) * Math.abs(w) ** 0.6 * 0.55 * o.look;
+            const tip = Math.sin(ph * 0.83 + 0.6) * 0.09 * o.look;
+            for (const [bone, k] of lookBones) { bone.rotateY(turn * k); bone.rotateX(tip * k); }
+        }
         pivot.rotation.set(branch ? 0 : lean, yaw, branch ? 0 : Math.sin(t * 0.47) * 0.01);
         pivot.position.y = bob ? Math.abs(Math.sin(t * 1.7)) * bob : 0;
+        if (hover) {
+            const ph = t + (o.phase || 0);
+            pivot.position.y = hover * (0.75 + 0.25 * Math.sin(ph * 1.3));
+            pivot.rotation.x += Math.sin(ph * 0.9) * 0.025;
+            pivot.rotation.z += Math.sin(ph * 1.1 + 1) * 0.03;
+        }
+        if (mv) pivot.position.y += mv.hop;
         pivot.scale.set(1, 1 + Math.sin(t * 1.6) * breath, 1);    // breathing
         if (o.light) {
-            const k = lit ? (o.main !== false ? 0.05 : 0) : 1;
+            // a new scene (o.key) takes its light at once; within a scene the light eases
+            const fresh = o.key != null && o.main !== false && o.key !== litKey;
+            const k = lit && !fresh ? (o.main !== false ? 0.05 : 0) : 1;
+            if (o.main !== false) litKey = o.key;
             const c = (v) => new THREE.Color().setRGB(v[0], v[1], v[2], THREE.SRGBColorSpace);
             hemi.color.lerp(c(o.light.sky), k); hemi.groundColor.lerp(c(o.light.ground), k);
             key.color.lerp(c(o.light.key), k); rim.color.lerp(c(o.light.rim), k);
@@ -787,7 +851,10 @@ export function createModel(url, opt = {}) {
             nextBlink: () => 4 + Math.random() * 3, twice: () => false,
             // the head drifts: it looks about, toward the pointer, tilting when curious
             head(t, dt, o) {
-                const goal = [(o.px || 0) * 0.35 + Math.sin(t * 0.41) * 0.18, Math.sin(t * 0.29) * 0.09, Math.sin(t * 0.53) * 0.05 + (o.py || 0) * 0.08];
+                // (o.headTurn: how far it turns, as a fraction; a model already turned well to one side
+                // reads badly with its head turned as far again, into a flat profile)
+                const k = o.headTurn ?? 1;
+                const goal = [((o.px || 0) * 0.35 + Math.sin(t * 0.41) * 0.18) * k, Math.sin(t * 0.29) * 0.09 * k, Math.sin(t * 0.53) * 0.05 + (o.py || 0) * 0.08];
                 return A.head.map((v, k) => v + (goal[k] - v) * Math.min(1, dt * 3));
             },
         },
@@ -886,7 +953,57 @@ export function createModel(url, opt = {}) {
         return hit ? pivot.worldToLocal(hit.point.clone()).toArray().map((k) => +k.toFixed(3)) : null;
     }
 
-    return { ready: () => ready, box, render, pick, get yaw() { return yaws.get(0) ?? 0; }, get pose() { return poseOf(0); },
+    // the moves' clock: start a part when its wait is up, run it, and ease the weights between
+    // the rest pose and whichever part is playing
+    // o.delay: seconds before this instance's first move; o.pace: how fast it plays them; o.gap: its
+    // waits, as a multiple; o.rest: how far into the rest clip it stands (so a row of the same
+    // model neither stands nor moves alike)
+    function stepMoves(t, inst = 0, o = {}) {
+        const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const e = mvOf(inst), pace = o.pace || 1;
+        e.delay = o.delay;
+        const dt = e.t == null || t < e.t ? 0 : Math.min(0.1, t - e.t);
+        e.t = t;
+        const wait = () => { const [a, b] = moves.gap?.[mv.set] || [2, 6]; return (a + Math.random() * (b - a)) * (o.gap || 1); };
+        if (e.nextAt == null) e.nextAt = t + (o.delay ?? wait() * (inst ? Math.random() : 0.5));
+        if (e.cur && t - e.cur.t0 >= e.cur.len) { e.last = e.cur.name; e.cur = null; e.nextAt = t + wait(); }
+        if (!e.cur && t >= e.nextAt && !reduce) {
+            const names = moves.sets[mv.set] || [];
+            const pick = names.length > 1 ? names.filter((n) => n !== e.last) : names;
+            const name = pick[Math.floor(Math.random() * pick.length)];
+            if (name) { const [cn, from, to, more] = moves.parts[name]; e.cur = { name, cn, from, len: (to - from) / pace, t0: t, more }; }
+        }
+        const k = 1 - Math.exp(-dt / 0.14);
+        let sum = 0;
+        for (const [cn, a] of mv.acts) {
+            const on = e.cur?.cn === cn;
+            // in over its first moments, and out again just before its end
+            const el = on ? t - e.cur.t0 : 0;
+            const target = on && el < e.cur.len - 0.3 ? 1 : 0;
+            const w0 = e.w.get(cn) || 0, w = w0 + (target - w0) * k;
+            e.w.set(cn, w);
+            if (on) a.time = e.cur.from + Math.min(el, e.cur.len) * pace;
+            a.setEffectiveWeight(w);
+            sum += w;
+        }
+        mv.rest.time = moves.rest[1] + (o.rest || 0);
+        mv.rest.setEffectiveWeight(Math.max(0, 1 - sum));
+        // a part may hop: { hop: [height, hops a second, from, to] } (seconds into the part), for a
+        // clip that waves its arms but keeps its feet on the ground
+        const hp = e.cur?.more?.hop;
+        let hop = 0;
+        if (hp) { const el = (t - e.cur.t0) * pace, a = hp[2] ?? 0, b = hp[3] ?? e.cur.len * pace;
+            if (el > a && el < b) hop = hp[0] * Math.abs(Math.sin((el - a) * hp[1] * Math.PI)) * Math.min(1, (b - el) * 6); }
+        mv.hop = hop;
+        mixer.update(0);
+    }
+
+    // shown: 0 → 1 over its first 0.7 s, so a chapter can fade it in as it arrives
+    return { ready: () => ready, get shown() { const k = Math.min(1, (performance.now() - readyAt) / 700); return k * k * (3 - 2 * k); }, box, render, pick, get yaw() { return yaw0; }, get pose() { return poseOf(0); },
         /** Turn one of the playing clips on or off (weight), e.g. stop the walk while it works the arm. */
-        setClip(name, on) { const a = actions.get(name); if (a) a.setEffectiveWeight(on ? 1 : 0); } };
+        setClip(name, on) { const a = actions.get(name); if (a) a.setEffectiveWeight(on ? 1 : 0); },
+        /** Which set of moves it picks from; a new set plays its first move soon after. */
+        setMoves(name) { if (mv && mv.set !== name) { mv.set = name; for (const [i, e] of mv.each) e.nextAt = (e.t ?? 0) + (e.delay ?? 0.5 + (i ? Math.random() * 1.5 : 0)); } },
+        /** Play a move now (one of the current set, unless named), cutting short whatever it was doing. */
+        move(name) { const e = mv && mvOf(0); if (e && !(e.cur && (e.t ?? 0) - e.cur.t0 < e.cur.len * 0.6)) { e.cur = null; e.last = name ? null : e.last; e.nextAt = e.t ?? 0; if (name) { const [cn, from, to, more] = moves.parts[name]; e.cur = { name, cn, from, len: to - from, t0: e.t ?? 0, more }; } } } };
 }

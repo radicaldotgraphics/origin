@@ -25,7 +25,7 @@
     /* the title card's glass and gold hairline */
     border-radius: 6px;
     background: rgba(18, 23, 27, 0.6);
-    box-shadow: inset 0 0 0 0.5px var(--gold), 0 18px 50px rgba(0, 0, 0, 0.3);
+    box-shadow: var(--frame), 0 18px 50px rgba(0, 0, 0, 0.3);
     backdrop-filter: blur(14px) saturate(1.1);
     -webkit-backdrop-filter: blur(14px) saturate(1.1);
     text-align: center;
@@ -77,7 +77,7 @@
 #jyLens .glass {
     position: absolute; inset: 0; border-radius: 50%; overflow: hidden;
     background: radial-gradient(circle at 50% 45%, rgba(var(--c), 0.35), rgba(14, 22, 26, 0.95) 75%);
-    box-shadow: inset 0 0 0 0.5px var(--gold), 0 0 0 6px rgba(18, 23, 27, 0.55), 0 0 0 6.5px var(--gold), 0 24px 70px rgba(0, 0, 0, 0.5);
+    box-shadow: var(--frame), 0 24px 70px rgba(0, 0, 0, 0.5);
 }
 #jyLens .glass img { width: 100%; height: 100%; object-fit: cover; display: block; filter: blur(6px); transform: scale(1.15); transition: filter 1.1s var(--ease) 0.2s, transform 1.4s var(--ease); }
 #jyLens.open .glass img { filter: none; transform: scale(1); }
@@ -100,3 +100,23 @@ body.reading #jyPanel, body.reading #jyTip, body.reading #jyLens { opacity: 0; p
 /* a page whose later sentences come one per Continue (the birds who worked for their colours) */
 #aiLine.more .sub:not(.on) { opacity: 0; }
 #jyLens.reset, #jyLens.reset * { transition: none !important; }
+
+/* (no prompt line now: with nothing to say the panel is unseen, though its feather buttons stay for keyboards and screen readers) */
+#jyPanel:has(#jyLine:empty) { opacity: 0; pointer-events: none; }
+
+/* a feather in the row, named: its owner and its colour in the panel's glass, above the feather */
+#jyRowTip {
+    position: fixed; z-index: 4; left: 0; top: 0; margin: 0;
+    padding: 10px 18px 12px;
+    border-radius: 6px;
+    background: rgba(18, 23, 27, 0.6);
+    box-shadow: var(--frame), 0 0 22px rgba(var(--c, 224, 177, 93), 0.35), 0 14px 40px rgba(0, 0, 0, 0.3);
+    backdrop-filter: blur(14px) saturate(1.1);
+    -webkit-backdrop-filter: blur(14px) saturate(1.1);
+    text-align: center; white-space: nowrap; pointer-events: none;
+    font: var(--t-label); letter-spacing: var(--track-label); color: rgb(var(--c, 224, 177, 93));
+    opacity: 0; transition: opacity 0.25s var(--ease);
+}
+#jyRowTip.on { opacity: 1; }
+#jyRowTip b { display: block; margin: 0 0 3px; font: var(--t-title); font-size: clamp(20px, 2.2vw, 26px); font-style: italic; font-weight: normal; letter-spacing: 0; color: var(--cream); }
+body.reading #jyRowTip { opacity: 0; }

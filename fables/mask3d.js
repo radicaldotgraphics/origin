@@ -8,41 +8,8 @@ const THREE_URL = 'three';
 const LOADER_URL = 'three/addons/loaders/GLTFLoader.js';
 
 let ready = false;
-let THREE, renderer, scene, camera, pivot, model, key, rim, inner, hemi, mats = [];
+let THREE, renderer, scene, camera, pivot, model, key, rim, inner, hemi, mats = [], halos = null;
 let turn = 0, leanX = 0, leanY = 0, size = 0;
-let mouth, mouthMat, mouthOpen = 0;
-
-// where the porcelain mask's mouth is, in mask units (height spans -1..1)
-const MOUTH = { y: -0.55, w: 0.3 };
-
-function glowTexture() {
-    const c = document.createElement('canvas');
-    c.width = c.height = 128;
-    const g = c.getContext('2d');
-    const r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-    r.addColorStop(0, 'rgba(255,244,214,1)');
-    r.addColorStop(0.35, 'rgba(255,200,120,0.75)');
-    r.addColorStop(1, 'rgba(255,170,80,0)');
-    g.fillStyle = r;
-    g.fillRect(0, 0, 128, 128);
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-}
-
-function addMouth() {
-    // find the face's surface at the mouth by casting a ray from the front
-    pivot.updateMatrixWorld(true);
-    const ray = new THREE.Raycaster(new THREE.Vector3(0, MOUTH.y, 5), new THREE.Vector3(0, 0, -1));
-    const hit = ray.intersectObject(model, true)[0];
-    const z = hit ? hit.point.z : 0.3;
-    mouthMat = new THREE.MeshBasicMaterial({ map: glowTexture(), transparent: true, opacity: 0, color: new THREE.Color(2.2, 1.9, 1.4),
-        blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false });
-    mouth = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mouthMat);
-    mouth.position.set(0, MOUTH.y, z + 0.02);
-    mouth.scale.set(MOUTH.w, 0.04, 1);
-    pivot.add(mouth);
-}
 
 // Handling wear for the glaze, painted once with a fixed seed so every mask
 // matches: dull fingerprint smudges, fine scratches that catch the light as
@@ -287,6 +254,125 @@ function digital(mat, box) {
     mat.needsUpdate = true;
 }
 
+// The jewels: six stones set along the sides of the verdigris mask (three a side), found in
+// mask units (height -1..1, measured in Blender from the model's dark outward faces). In
+// the shader a spot is jewel if it is near one of them and dark, non-metal in the texture, so each
+// stone keeps its painted outline. They glow a dark ruby, deep wine at the base to a ruby glint at the top,
+// are cut into facets that catch the room's reflections, and wear a soft halo.
+const GEMS = [
+    [0.562, 0.686, -0.226, 0.16, 0.80, 0.58, 0.18], [-0.558, 0.690, -0.218, 0.16, -0.71, 0.67, 0.23],
+    [0.687, -0.042, -0.334, 0.14, 0.96, -0.07, 0.27], [-0.680, -0.042, -0.336, 0.14, -0.97, 0.0, 0.25],
+    [0.480, -0.466, 0.002, 0.14, 0.96, -0.09, 0.27], [-0.508, -0.327, -0.076, 0.15, -0.99, -0.02, 0.15],
+];
+// the model's half extents in mask units, to map the mesh's own box onto them
+const HALF = [0.7176, 1, 0.564];
+const GEM_GLSL = `
+    uniform vec4 uGems[6];
+    uniform vec3 uHalf;
+    uniform float uGemTime;
+    vec3 gmHash(vec3 p) {
+        p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+        p += dot(p, p.yxz + 33.33);
+        return fract((p.xxy + p.yxx) * p.zyx);
+    }
+    // which gem (and where in it) a point in mask units is
+    float gemAt(vec3 q, out vec3 local, out float id) {
+        float best = 0.0; local = vec3(0.0); id = 0.0;
+        for (int i = 0; i < 6; i++) {
+            vec3 d = (q - uGems[i].xyz) / uGems[i].w;
+            float w = 1.0 - smoothstep(0.7, 1.0, length(d));
+            if (w > best) { best = w; local = d; id = float(i); }
+        }
+        return best;
+    }
+    // dark ruby: deep wine at the base, through burgundy, to a ruby glint at the top
+    vec3 gemOmbre(float y) {
+        float t = clamp(y * 0.5 + 0.5, 0.0, 1.0);
+        vec3 wine = vec3(0.22, 0.0, 0.05), burgundy = vec3(0.5, 0.01, 0.1), ruby = vec3(0.85, 0.04, 0.18);
+        return t < 0.5 ? mix(wine, burgundy, t * 2.0) : mix(burgundy, ruby, t * 2.0 - 1.0);
+    }
+    // facets: the nearest of a few jittered points in the stone decides the face's tilt
+    vec3 gemFacet(vec3 local, float id) {
+        vec3 g = local * 2.2 + id * 7.0, c = floor(g), best = vec3(0.0);
+        float bd = 1e9;
+        for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+            vec3 cell = c + vec3(x, y, z);
+            vec3 o = cell + gmHash(cell) - g;
+            float dd = dot(o, o);
+            if (dd < bd) { bd = dd; best = cell; }
+        }
+        return gmHash(best + 17.0) * 2.0 - 1.0;
+    }
+`;
+function jewels(mat) {
+    const own = {
+        uGems: { value: GEMS.map((g) => new THREE.Vector4(g[0], g[1], g[2], g[3])) },
+        uHalf: { value: new THREE.Vector3(...HALF) },
+        uGemTime: DIGITAL.uTime,
+    };
+    const prev = mat.onBeforeCompile;
+    mat.onBeforeCompile = (sh, r) => {
+        prev?.(sh, r);
+        Object.assign(sh.uniforms, own);
+        sh.fragmentShader = sh.fragmentShader
+            .replace('varying vec3 vObj;', 'varying vec3 vObj;\n' + GEM_GLSL)
+            .replace('#include <map_fragment>', `#include <map_fragment>
+                vec3 gemQ = ((vObj - uBoxMin) / uBoxSize * 2.0 - 1.0) * uHalf;
+                vec3 gemLocal; float gemId;
+                float gemNear = gemAt(gemQ, gemLocal, gemId);
+                float gemDark = 1.0 - smoothstep(0.07, 0.2, dot(sampledDiffuseColor.rgb, vec3(0.299, 0.587, 0.114)));   // the stones are painted dark
+                float gem = gemNear * gemDark;
+                #ifdef USE_METALNESSMAP
+                    gem *= 1.0 - smoothstep(0.3, 0.6, texture2D(metalnessMap, vMetalnessMapUv).b);   // not the gold settings
+                #endif
+                vec3 gemCol = gemOmbre(gemLocal.y);
+                diffuseColor.rgb = mix(diffuseColor.rgb, gemCol * 0.12, gem);
+                // the mask has no inner layer: its back is the front's own faces seen from behind, and
+                // their UVs point at the front's paint. Seen from behind it is plain dark lacquer instead, as the old inner layer was
+                if (!gl_FrontFacing) { gem = 0.0; diffuseColor.rgb = diffuse * vec3(0.05, 0.04, 0.03); }`)
+            .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+                roughnessFactor = mix(roughnessFactor, 0.04, gem);
+                if (!gl_FrontFacing) roughnessFactor = 0.4;`)
+            .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+                metalnessFactor = mix(metalnessFactor, 0.0, gem);
+                if (!gl_FrontFacing) metalnessFactor = 1.0;`)
+            .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+                if (gem > 0.01) normal = normalize(normal + gemFacet(gemLocal, gemId) * 0.55 * gem);`)
+            .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+                // the glow: brighter at the heart, each facet its own shade, breathing slowly
+                float gemFace = 0.75 + 0.25 * gmHash(floor(gemLocal * 2.2 + gemId * 7.0)).x;
+                float gemPulse = 0.85 + 0.15 * sin(uGemTime * 1.7 + gemId * 1.3);
+                totalEmissiveRadiance += gemCol * gem * gemFace * gemPulse * (0.6 + 0.8 * (1.0 - length(gemLocal)));`)
+            .replace('#include <opaque_fragment>', `
+                // coloured glass: the facets' reflections take the stone's colour, not the room's white
+                outgoingLight = mix(outgoingLight, outgoingLight * mix(vec3(1.0), gemCol * 1.3, 0.85), gem);
+                #include <opaque_fragment>`);
+    };
+    mat.needsUpdate = true;
+}
+// a soft halo just off each stone, so the glow spills onto the gold around it
+function gemHalos(box) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    r.addColorStop(0, 'rgba(200,30,70,0.7)'); r.addColorStop(0.4, 'rgba(130,10,40,0.3)'); r.addColorStop(1, 'rgba(70,0,20,0)');
+    g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+    const tex = new THREE.CanvasTexture(c);
+    const size = box.getSize(new THREE.Vector3()), min = box.min;
+    const group = new THREE.Group();
+    for (const [x, y, z, rad, nx, ny, nz] of GEMS) {
+        const mat = new THREE.SpriteMaterial({ map: tex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.4 });
+        const sp = new THREE.Sprite(mat);
+        // mask units back to the mesh's own box, set a little off the stone along its normal
+        const q = [x + nx * rad * 0.3, y + ny * rad * 0.3, z + nz * rad * 0.3];
+        sp.position.set(...q.map((v, i) => min.getComponent(i) + (v / HALF[i] * 0.5 + 0.5) * size.getComponent(i)));
+        const s = rad * 2.0 * size.y / 2;
+        sp.scale.set(s, s, 1);
+        group.add(sp);
+    }
+    return group;
+}
+
 // The dust: a cloud of points filling the hollow, each one carried along a
 // 3D curl field for a short life and then reborn where it started (as in the
 // particle hero pen), so the cloud keeps streaming without drifting away.
@@ -345,6 +431,158 @@ function dustCloud(box) {
     return pts;
 }
 
+// The eyes (the coda): a dense cloud of black dust behind each eye hole,
+// streaming through the same curl field as the gold dust inside, so the mask
+// looks back at us with eyes of moving dark. Found by casting rays at the
+// face: the misses ringed by hits are the holes.
+let eyes = null, eyesOn = 0;
+function findEyes() {
+    // the face's depth on a grid, as seen from the front: each triangle is
+    // rasterised onto the grid keeping the nearest z (raycasting every cell
+    // took seconds on a phone and froze the page while it loaded)
+    pivot.updateMatrixWorld(true);
+    const st = 0.025, xs = [], ys = [];
+    for (let x = -0.9; x <= 0.9001; x += st) xs.push(x);
+    for (let y = -0.5; y <= 0.95; y += st) ys.push(y);
+    const grid = ys.map(() => xs.map(() => null));
+    const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    model.traverse((m) => {
+        if (!m.isMesh) return;
+        const pos = m.geometry.attributes.position, idx = m.geometry.index;
+        const n = idx ? idx.count : pos.count;
+        for (let t = 0; t < n; t += 3) {
+            for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(pos, idx ? idx.getX(t + k) : t + k).applyMatrix4(m.matrixWorld);
+            const [A, B, C] = v;
+            const d = (B.y - C.y) * (A.x - C.x) + (C.x - B.x) * (A.y - C.y);
+            if (Math.abs(d) < 1e-12) continue;
+            const i0 = Math.max(0, Math.ceil((Math.min(A.x, B.x, C.x) - xs[0]) / st)), i1 = Math.min(xs.length - 1, Math.floor((Math.max(A.x, B.x, C.x) - xs[0]) / st));
+            const j0 = Math.max(0, Math.ceil((Math.min(A.y, B.y, C.y) - ys[0]) / st)), j1 = Math.min(ys.length - 1, Math.floor((Math.max(A.y, B.y, C.y) - ys[0]) / st));
+            for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+                const x = xs[i], y = ys[j];
+                const a = ((B.y - C.y) * (x - C.x) + (C.x - B.x) * (y - C.y)) / d;
+                const b = ((C.y - A.y) * (x - C.x) + (A.x - C.x) * (y - C.y)) / d;
+                const c = 1 - a - b;
+                if (a < 0 || b < 0 || c < 0) continue;
+                const z = a * A.z + b * B.z + c * C.z;
+                if (grid[j][i] === null || z > grid[j][i]) grid[j][i] = z;
+            }
+        }
+    });
+    const hole = ys.map(() => xs.map(() => false));
+    grid.forEach((row, j) => row.forEach((z, i) => {
+        if (z !== null) return;
+        // a hole: the face on both sides of it, along its row and its column
+        const hitL = row.slice(0, i).some((v) => v !== null), hitR = row.slice(i + 1).some((v) => v !== null);
+        const col = grid.map((r) => r[i]);
+        const hitU = col.slice(j + 1).some((v) => v !== null), hitD = col.slice(0, j).some((v) => v !== null);
+        if (hitL && hitR && hitU && hitD) hole[j][i] = true;
+    }));
+    // each opening on its own (the two eyes and the third, in the brow), traced cell by cell;
+    // the largest three are the sockets, and smaller ones (the nostrils) are left alone
+    const seen = ys.map(() => xs.map(() => false)), openings = [];
+    hole.forEach((row, j) => row.forEach((h, i) => {
+        if (!h || seen[j][i]) return;
+        const cells = [], stack = [[j, i]];
+        seen[j][i] = true;
+        while (stack.length) {
+            const [b, a] = stack.pop();
+            const rim = [grid[b][a - 1], grid[b][a + 1], grid[b - 1]?.[a], grid[b + 1]?.[a]].filter((v) => v != null);
+            cells.push({ x: xs[a], y: ys[b], z: rim.length ? Math.max(...rim) : null });
+            for (const [db, da] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                const nb = b + db, na = a + da;
+                if (hole[nb]?.[na] && !seen[nb][na]) { seen[nb][na] = true; stack.push([nb, na]); }
+            }
+        }
+        openings.push(cells);
+    }));
+    openings.sort((a, b) => b.length - a.length);
+    const sockets = openings.slice(0, 3).filter((s) => s.length > 3);
+    // a dot may sit at (x, y, z) if everywhere near it (a dot's width, plus its drift)
+    // is either a hole or face in front of it, so none shows past the edge or over the temples
+    const behind = (x, y, z) => {
+        const i0 = Math.round((x - xs[0]) / st), j0 = Math.round((y - ys[0]) / st);
+        for (let j = j0 - 2; j <= j0 + 2; j++) for (let i = i0 - 2; i <= i0 + 2; i++) {
+            if (!grid[j] || i < 0 || i >= xs.length) return false;
+            if (!hole[j][i] && (grid[j][i] === null || z > grid[j][i] - 0.035)) return false;
+        }
+        return true;
+    };
+    // inside a socket, the corners too
+    const inHole = (x, y) => !!hole[Math.round((y - ys[0]) / st)]?.[Math.round((x - xs[0]) / st)];
+    return { behind, inHole, eyes: sockets.map((s) => {
+        const b = (k) => [Math.min(...s.map((p) => p[k])), Math.max(...s.map((p) => p[k]))];
+        const [x0, x1] = b('x'), [y0, y1] = b('y');
+        const zs = s.map((p) => p.z).filter((z) => z != null);
+        return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0 + st, h: y1 - y0 + st,
+            z: zs.length ? zs.reduce((a, b) => a + b) / zs.length : 0.3, cells: s.length };
+    }) };
+}
+function eyeCloud({ eyes: found, behind, inHole }) {
+    // the same 9,600 dots the two-eyed mask had, shared among the sockets by their size
+    const TOTAL = 9600, area = found.reduce((a, e) => a + e.cells, 0), pos = [], rnd = [];
+    for (const e of found) for (let i = 0, tries = 0, N = Math.round(TOTAL * e.cells / area); i < N && tries < N * 20; tries++) {
+        const x = Math.random() * 2 - 1, y = Math.random() * 2 - 1, z = Math.random() * 2 - 1;
+        if (x * x + y * y + z * z > 1) continue;
+        // most sit just behind the socket, barely larger than it; one in five
+        // slips through it and hangs a little in front of the face
+        const through = i % 5 === 0;
+        const p = through
+            ? [e.x + x * e.w * 0.6, e.y + y * e.h * 0.6, e.z - 0.03 + (z * 0.5 + 0.5) * 0.09]
+            : [e.x + x * e.w * 0.8, e.y + y * e.h * 0.75, e.z - 0.075 + z * 0.05];
+        if (through ? !inHole(p[0], p[1]) : !behind(...p)) continue;
+        pos.push(...p);
+        rnd.push(Math.random(), Math.random(), Math.random());
+        i++;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('aRandom', new THREE.Float32BufferAttribute(rnd, 3));
+    const mat = new THREE.ShaderMaterial({
+        uniforms: { uTime: DIGITAL.uTime, uEyes: { value: 0 }, uPx: { value: 512 } },
+        vertexShader: `
+            uniform float uTime, uPx;
+            attribute vec3 aRandom;
+            varying float vLife;
+            ${NOISE_GLSL}
+            void main() {
+                float life = fract(uTime * (0.3 + aRandom.x * 0.35) + aRandom.y);
+                vec3 q = position * 0.5;                     // units of mask height
+                // turbulent: the broad curl plus a finer, faster one on top,
+                // followed in three short steps so the paths twist
+                vec3 p = q;
+                for (int k = 0; k < 3; k++) {
+                    vec3 f = dgCurl3(p * 4.0 + vec3(0.0, 0.0, uTime * 0.15))
+                           + dgCurl3(p * 11.0 + vec3(uTime * 0.2, -uTime * 0.3, uTime * 0.25)) * 0.8;
+                    p += f * life * 0.012;
+                }
+                p *= 2.0;
+                vLife = sin(life * 3.14159);
+                vec4 mv = modelViewMatrix * vec4(p, 1.0);
+                // each dot swells as it's born and shrinks to nothing as it dies
+                float grow = smoothstep(0.0, 0.12, life) * (1.0 - smoothstep(0.45, 1.0, life));
+                float world = 2.0 * (0.012 + 0.016 * aRandom.z) * grow;
+                gl_PointSize = world * projectionMatrix[1][1] * uPx * 0.5 / -mv.z;
+                gl_Position = projectionMatrix * mv;
+            }`,
+        fragmentShader: `
+            uniform float uEyes;
+            varying float vLife;
+            void main() {
+                vec2 d = gl_PointCoord - 0.5;
+                float a = exp(-dot(d, d) * 12.0) * uEyes;   // size does the fading
+                if (a < 0.01) discard;
+                gl_FragColor = vec4(0.0, 0.0, 0.0, a);
+            }`,
+        transparent: true, depthWrite: false,
+    });
+    const pts = new THREE.Points(geo, mat);
+    pts.frustumCulled = false;
+    pts.visible = false;
+    return pts;
+}
+export const maskEyes = () => eyes;   // debug
+export const maskDebug = () => ({ model, mats, halos, renderer });   // debug
+
 // The words: every word of the story on a canvas the size of the mask's back,
 // scattered and overlapping. Each guess appears once with its odds and is gone
 // within two thirds of a second; then another lands somewhere else.
@@ -396,16 +634,6 @@ function drawWords(t) {
     wordTex.needsUpdate = true;
 }
 
-/** Debug: nudge the mouth (aislop.mouth(y, w)). */
-export function tuneMouth(y, w) {
-    if (!mouth) return;
-    MOUTH.y = y; if (w) MOUTH.w = w;
-    pivot.remove(mouth);
-    const rot = pivot.rotation.clone();
-    pivot.rotation.set(0, 0, 0);
-    pivot.rotation.copy(rot);
-}
-
 export function maskReady() { return ready; }
 export function maskTurn() { return turn; }
 
@@ -453,16 +681,24 @@ export async function loadMask(url) {
             if (!m.isMesh) return;
             const mat = m.material.clone();
             mat.color = new THREE.Color('#e6c27a');
-            mat.metalness = 0.55;
-            mat.roughness = 0.38;
+            // the gold vines are metal in the model's own map: make them fully so, and polished
+            mat.metalness = 1.0;
+            mat.roughness = 0.75;
+            mat.envMapIntensity = 0.85;
             mat.emissive = new THREE.Color('#ffb860');
             mat.emissiveIntensity = 0;
             mat.side = THREE.DoubleSide;    // the hollow back is the point
             crackMaps(mat);
             digital(mat, shell);
+            jewels(mat);
             m.material = mat;
             mats.push(mat);
         });
+
+        halos = gemHalos(shell);
+        (shellMesh || model).add(halos);
+        const found = findEyes();
+        if (found.eyes.length) { eyes = eyeCloud(found); pivot.add(eyes); }
 
         scene = new THREE.Scene();
         scene.add(pivot);
@@ -485,6 +721,11 @@ export async function loadMask(url) {
         renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        // a studio to reflect: the gold and the stones' facets need something to catch
+        const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
+        const pm = new THREE.PMREMGenerator(renderer);
+        scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+        pm.dispose();
         renderer.setClearColor(0x000000, 0);
         ready = true;
     } catch (err) {
@@ -537,8 +778,11 @@ export function renderMask(t, o) {
     DIGITAL.uTime.value = t;
     DIGITAL.uDigital.value = Math.min(1, o.glow) * away;
     if (DIGITAL.uDigital.value > 0.001) drawWords(t);
+    // the coda's black eyes ease in and out with the scene
+    if (o.main) eyesOn += ((o.eyes ? 1 : 0) - eyesOn) * 0.03;
+    if (eyes) { eyes.visible = eyesOn > 0.005; eyes.material.uniforms.uEyes.value = eyesOn; eyes.material.uniforms.uPx.value = size; }
     if (dust) { dust.visible = DIGITAL.uDigital.value > 0.001; dust.material.uniforms.uPx.value = size; }
-    hemi.intensity = 0.9 * (1 - away * 0.75);
+    hemi.intensity = 0.5 * (1 - away * 0.75);   // the room environment lights it too
     key.intensity = 3.2 * (1 - o.dim * 0.5) * (1 - away * 0.92);
     rim.intensity = 1.4 * (1 - away * 0.3);
 
