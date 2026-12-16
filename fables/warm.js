@@ -22,7 +22,7 @@
 // the night sky behind the page fades in once it has loaded, rather than popping in
 (() => {
     const sky = new Image(), show = () => document.body.classList.add('sky-in');
-    sky.src = '/fables/art/title-stripes.webp?v=6';
+    sky.src = '/fables/art/title-stripes.webp?v=7';
     (sky.decode ? sky.decode() : Promise.reject()).then(show, show);
     setTimeout(show, 4000);       // never leave the page without it
 })();

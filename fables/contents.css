@@ -6,7 +6,7 @@ body.contents {
 /* the sky: its own layer, faded in by warm.js once the image has loaded */
 body.contents::after {
     content: ''; position: fixed; inset: 0; z-index: -1;
-    background: url('art/title-stripes.webp?v=6') center / cover no-repeat;
+    background: url('art/title-stripes.webp?v=7') center / cover no-repeat;
     opacity: 0; transition: opacity 1.1s cubic-bezier(0.3, 0, 0.2, 1);
 }
 body.contents.sky-in::after { opacity: 1; }
