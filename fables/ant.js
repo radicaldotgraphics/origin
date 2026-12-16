@@ -592,6 +592,7 @@ function setPhase(p) {
 function show(i, startPhase = 'read') {
     i = Math.max(0, Math.min(BEATS.length - 1, i));
     if (i === beat) return;
+    window.fablesTrack?.(BEATS, i, beat);      // analytics (/analytics.js): begin, pages, moral, coda
     const b = BEATS[i];
     const was = beat;
     beat = i;
