@@ -63,9 +63,23 @@ function wear(w, h) {
 // The cracks: the painted texture's dark lines become a bump map (they sink
 // into the surface) and a roughness map (matte in the cracks, glossy on the
 // glaze), so the light catches the edges of each crack as the mask turns.
-function crackMaps(mat) {
+// Both maps are made ahead of time and kept in one image, art/mask-maps.webp (red: the
+// cracks' height, green: the roughness; lossless), because making them here took over half
+// a second on the main thread as the page loaded. Made by running the code below on
+// art/mask.glb's texture: if that texture changes, make the image again. Without the image
+// the maps are made here as before.
+const MAPS_URL = 'art/mask-maps.webp?v=1';
+function crackMaps(mat, baked) {
     const img = mat.map?.image;
     if (!img) return;
+    if (baked) {
+        baked.flipY = mat.map.flipY; baked.channel = mat.map.channel;
+        baked.wrapS = mat.map.wrapS; baked.wrapT = mat.map.wrapT;
+        mat.bumpMap = baked; mat.bumpScale = 0.165;
+        mat.roughnessMap = baked; mat.roughness = 1;
+        mat.needsUpdate = true;
+        return;
+    }
     const w = Math.min(2048, img.width), h = Math.round(img.height * w / img.width);
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
@@ -676,6 +690,7 @@ export async function loadMask(url) {
         wordTex.colorSpace = THREE.SRGBColorSpace;
         DIGITAL.uWords.value = wordTex;
         dust = dustCloud(shell);
+        const baked = await new THREE.TextureLoader().loadAsync(MAPS_URL).catch(() => null);
         (shellMesh || model).add(dust);
         model.traverse((m) => {
             if (!m.isMesh) return;
@@ -688,7 +703,7 @@ export async function loadMask(url) {
             mat.emissive = new THREE.Color('#ffb860');
             mat.emissiveIntensity = 0;
             mat.side = THREE.DoubleSide;    // the hollow back is the point
-            crackMaps(mat);
+            crackMaps(mat, baked);
             digital(mat, shell);
             jewels(mat);
             m.material = mat;

@@ -18,7 +18,7 @@
    the mask are live (they blink, bob and speak) unless a scene lists them
    as baked into its art. */
 
-import { loadMask, maskReady, renderMask, setMaskWords } from './mask3d.js?v=65';
+import { loadMask, maskReady, renderMask, setMaskWords } from './mask3d.js?v=66';
 import { loadFox, foxReady, renderFox, FOX_BOX } from './fox3d.js?v=25';
 
 // ── Story ───────────────────────────────────────────────────────────────────
@@ -403,13 +403,15 @@ const artIn = (name) => {
     p.k = Math.min(1, p.k + Math.min(34, now - p.at) / 900); p.at = now;
     return p.k * p.k * (3 - 2 * p.k);
 };
-// the hand-painted stand-in under a painting still on its way, at half size and kept
+// Under a painting still on its way: one flat colour, the palette's darker brown (--umber-deep),
+// behind the back plates; the drawn curtains, seats and props (PAINT) no longer stand in.
 const ghosts = new Map();
 function ghost(name) {
     let g = ghosts.get(name);
     if (!g) {
-        g = document.createElement('canvas'); g.width = Math.round(LW / 2); g.height = Math.round(LH / 2);
-        const c = g.getContext('2d'); c.scale(0.5, 0.5); PAINT[name]?.(c, LW, LH); ghosts.set(name, g);
+        g = document.createElement('canvas'); g.width = g.height = 8;
+        if (/(Back|Sky)$/.test(name)) { const c = g.getContext('2d'); c.fillStyle = '#371700'; c.fillRect(0, 0, 8, 8); }
+        ghosts.set(name, g);
     }
     return g;
 }
@@ -456,9 +458,12 @@ async function loadArt() {
         artBaked = new Set(m.baked || []);
         artHide = new Set(m.hide || []);
         artFocus = m.focus || {};
+        // (the light is sampled ahead of time and kept in the manifest, by file and version: sampling here
+        // meant decoding every painting on the main thread as it arrived; a file not listed is sampled as before)
+        const light = m.light || {};
         await Promise.all(Object.entries(m.layers || {}).map(([name, file]) => new Promise((done) => {
             const img = new Image();
-            img.onload = () => { ART.set(name, img); ART_AT.set(name, performance.now()); layerCache.delete(name); SCENE_LIGHT[name] = sampleLight(img); done(); };
+            img.onload = () => { ART.set(name, img); ART_AT.set(name, performance.now()); layerCache.delete(name); SCENE_LIGHT[name] = light[file] || sampleLight(img); done(); };
             img.onerror = done;
             img.src = 'art/' + file;
         })));
@@ -557,7 +562,10 @@ const depthGL = (() => {
         tex.set(img, t);
         return t;
     };
-    return { cv, draw(name, dx, dy) {
+    return { cv,
+        // sends a backdrop and its depth map to the graphics card ahead of the scene that needs them
+        warm(name) { const img = ART.get(name), dm = DEPTHMAP.get(name); if (img && dm) { texOf(img); texOf(dm); } },
+        draw(name, dx, dy) {
         const img = ART.get(name), dm = DEPTHMAP.get(name);
         const w = Math.round(LW * LDPR), h = Math.round(LH * LDPR);
         if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
@@ -602,8 +610,30 @@ function sceneLayers(name) {
 }
 
 function keepLayers(...scenes) {
-    const keep = new Set(scenes.filter(Boolean).flatMap((s) => sceneLayers(s)));
+    const keep = new Set([...scenes, nextScene()].filter(Boolean).flatMap((s) => sceneLayers(s)));
     for (const k of layerCache.keys()) if (!keep.has(k)) layerCache.delete(k);
+}
+// The scene after this one has its layers built ahead of time, one in each idle moment, and
+// kept: built on the frame the scene changes, they held that frame up (50 to 190 ms).
+function nextScene() {
+    for (let i = beat + 1; i < BEATS.length; i++) if (BEATS[i].scene !== scene) return BEATS[i].scene;
+    return null;
+}
+const idle = window.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 1500 }) : (fn) => setTimeout(fn, 250);
+let warming = null;
+function warm() {
+    const s = nextScene();
+    if (!s || s === warming) return;
+    warming = s;
+    const todo = [s].flatMap((s) => sceneLayers(s)).filter((n) => !layerCache.has(n));
+    const step = () => {
+        if (warming !== s) return;
+        const n = todo.shift();
+        if (!n) return;
+        if (ART.has(n)) { layer(n); if (depthGL && !reduceMotion) depthGL.warm(n); }
+        idle(step);
+    };
+    idle(step);
 }
 
 let grain = null;
@@ -1049,7 +1079,28 @@ const sound = (() => {
             d.buffer = dbuf; d.connect(twin(at, fadeIn)).connect(dark);
             d.start(at); d.stop(at + buf.duration);
         }
+        live = live.filter((p) => p.at + buf.duration > ac.currentTime);
+        live.push({ at, fadeIn });
         next = at + buf.duration - FADE;
+    }
+    // The dark bed loads after the light one is playing, so it never holds up the music (or
+    // Begin). When it lands it joins the passes already running, in step, part-way through.
+    let live = [];
+    function join() {
+        const now = ac.currentTime + 0.05;
+        for (const p of live) {
+            const end = p.at + buf.duration, from = Math.max(now, p.at);
+            if (from >= end - FADE) continue;          // nearly over: the next pass carries it
+            const t = ac.createGain();
+            if (p.fadeIn && from < p.at + FADE) {
+                t.gain.setValueAtTime(Math.sin((from - p.at) / FADE * Math.PI / 2), from);
+                t.gain.linearRampToValueAtTime(1, p.at + FADE);
+            } else t.gain.value = 1;
+            t.gain.setValueCurveAtTime(curve(false), end - FADE, FADE);
+            const d = ac.createBufferSource();
+            d.buffer = dbuf; d.connect(t).connect(dark);
+            d.start(from, from - p.at); d.stop(end);
+        }
     }
     function keepLooping() {
         if (buf && next - ac.currentTime < AHEAD) pass(next, true);
@@ -1061,9 +1112,10 @@ const sound = (() => {
         light = ac.createGain(); light.gain.value = gloom ? 0 : 1; light.connect(bed);
         dark = ac.createGain(); dark.gain.value = gloom ? 1 : 0; dark.connect(bed);
         const load = (url) => fetch(url).then(r => r.arrayBuffer()).then(a => ac.decodeAudioData(a));
-        Promise.all([load('audio/fables-bed.mp3?v=1'), load('audio/fables-bed-dark.mp3?v=1').catch(() => null)])
-            .then(([b, d]) => { dbuf = d; return b; })
+        load('audio/fables-bed.mp3?v=1')
             .then(b => { buf = b; pass(ac.currentTime + 0.05, false); setInterval(keepLooping, 500); })
+            .then(() => load('audio/fables-bed-dark.mp3?v=1'))
+            .then(d => { dbuf = d; join(); })
             .catch(() => {});
     }
     function tone(freq, dur, vol, type = 'sine') {
@@ -1182,7 +1234,7 @@ function show(i, startPhase = 'read') {
         scene = b.scene;
         fade = was < 0 ? 1 : 0;
         sceneT = 0;
-        keepLayers(scene, prevScene);
+        keepLayers(scene, prevScene); warm();
     }
 
     document.body.classList.toggle('on-card', !!b.card);
@@ -1412,7 +1464,9 @@ function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     const t = now / 1000;
-    sceneT += dt;
+    // the scene's clock holds while the line is being read, so what plays in it (a walk-in, the
+    // push-in) starts when the text lifts and is never seen part-done behind the text, then restarted
+    if (phase !== 'read' || BEATS[beat]?.card) sceneT += dt;
 
     const k = reduceMotion ? 0.2 : 0.045;
     px += (mx - px) * k;
@@ -1443,7 +1497,7 @@ function frame(now) {
         if (prevScene && fade < 1) drawScene(prevScene, 1, t, sceneT + 14);
         drawScene(scene, prevScene ? ease(fade) : 1, t, sceneT);
     }
-    if (fade >= 1 && prevScene) { prevScene = null; keepLayers(scene); }
+    if (fade >= 1 && prevScene) { prevScene = null; keepLayers(scene); warming = null; warm(); }
 
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     const S = SCENES[scene];
@@ -1485,7 +1539,7 @@ resize();
 seedParticles();
 loadArt();
 // held until the title's art is in (or Begin is clicked): see preload.js
-(window.__fablesModels || Promise.resolve()).then(() => { loadMask('art/mask.glb?v=5'); loadFox('art/fox.glb?v=2'); });
+(window.__fablesModels || Promise.resolve()).then(() => { loadMask('art/mask.glb?v=5'); loadFox('art/fox.glb?v=3'); });
 show(0);
 requestAnimationFrame(frame);
 

@@ -15,7 +15,7 @@
    off the page; the feathers are painted sprites laid over him. Art is listed
    in art/ch3/manifest.json; prompts and picks are in art/ch3/prompts.md. */
 
-import { createModel } from './model3d.js?v=51';
+import { createModel } from './model3d.js?v=61';
 
 // ── Story ───────────────────────────────────────────────────────────────────
 
@@ -161,9 +161,8 @@ function light(c, x, y, r, color, a = 1, op = 'screen') {
 
 // Placeholder for a layer whose art hasn't loaded: dusk sky over a dark hill
 function paintPlaceholder(c, w, h) {
-    const g = c.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#0e2a31'); g.addColorStop(0.55, '#2c5b5e'); g.addColorStop(0.62, '#c99a5a'); g.addColorStop(0.64, '#1d3a37'); g.addColorStop(1, '#0c1a1a');
-    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    // one flat colour, the palette's darker brown (--umber-deep), until the painting arrives
+    c.fillStyle = '#371700'; c.fillRect(0, 0, w, h);
 }
 
 // ── Art ─────────────────────────────────────────────────────────────────────
@@ -229,10 +228,13 @@ async function loadArt() {
         if (!res.ok) return;
         const m = await res.json();
         artFocus = m.focus || {};
+        // (the light is sampled ahead of time and kept in the manifest, by file and version: sampling here
+        // meant decoding every painting on the main thread as it arrived; a file not listed is sampled as before)
+        const light = m.light || {};
         await Promise.all(Object.entries(m.layers || {}).map(([name, file]) => new Promise((done) => {
             const img = new Image();
             img.onload = () => {
-                ART.set(name, img); ART_AT.set(name, performance.now()); layerCache.delete(name); SCENE_LIGHT[name] = sampleLight(img);
+                ART.set(name, img); ART_AT.set(name, performance.now()); layerCache.delete(name); SCENE_LIGHT[name] = light[file] || sampleLight(img);
                 done();
             };
             img.onerror = done;
@@ -288,8 +290,30 @@ function place(name, spec, halfW = 0.2) {
 }
 
 function keepLayers(...scenes) {
-    const keep = new Set(scenes.filter(Boolean).flatMap((s) => SCENES[s].layers));
+    const keep = new Set([...scenes, nextScene()].filter(Boolean).flatMap((s) => SCENES[s].layers));
     for (const k of layerCache.keys()) if (!keep.has(k)) layerCache.delete(k);
+}
+// The scene after this one has its layers built ahead of time, one in each idle moment, and
+// kept: built on the frame the scene changes, they held that frame up (50 to 190 ms).
+function nextScene() {
+    for (let i = beat + 1; i < BEATS.length; i++) if (BEATS[i].scene !== scene) return BEATS[i].scene;
+    return null;
+}
+const idle = window.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 1500 }) : (fn) => setTimeout(fn, 250);
+let warming = null;
+function warm() {
+    const s = nextScene();
+    if (!s || s === warming) return;
+    warming = s;
+    const todo = [s].flatMap((s) => SCENES[s].layers).filter((n) => !layerCache.has(n));
+    const step = () => {
+        if (warming !== s) return;
+        const n = todo.shift();
+        if (!n) return;
+        if (ART.has(n)) { layer(n); if (depthGL && !reduceMotion) depthGL.warm(n); }
+        idle(step);
+    };
+    idle(step);
 }
 
 let grain = null;
@@ -360,7 +384,10 @@ const depthGL = (() => {
         tex.set(img, t);
         return t;
     };
-    return { cv, draw(name, dx, dy) {
+    return { cv,
+        // sends a backdrop and its depth map to the graphics card ahead of the scene that needs them
+        warm(name) { const img = ART.get(name), dm = DEPTHMAP.get(name); if (img && dm) { texOf(img); texOf(dm); } },
+        draw(name, dx, dy) {
         const img = ART.get(name), dm = DEPTHMAP.get(name);
         const w = Math.round(LW * LDPR), h = Math.round(LH * LDPR);
         if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
@@ -392,7 +419,7 @@ const BRANCH = { axis: [0.602, 0.798], centre: [0.01, 0.1, 0.233], ends: [-0.31,
     // the limb itself, modelled (art/ch3/branch.glb, its trunk cut away): where he perches on it
     // (out toward its tip), the turn that levels it there, its scale to his height, and how
     // strongly its normal map shapes the bark
-    model: 'art/ch3/branch.glb?v=4', fit: { perch: [-0.52, 0.017, 0.025], level: 0, scale: 5, normal: 12, bright: 1.7, run: [3, 14] } };
+    model: 'art/ch3/branch.glb?v=5', fit: { perch: [-0.52, 0.017, 0.025], level: 0, scale: 5, normal: 12, bright: 1.7, run: [3, 14] } };
 const FACE = 0.924;
 const LOG_Y = 0.1;      // the branch's centre line, above his feet's origin
 
@@ -404,7 +431,7 @@ const RIG = {
 };
 
 const MODELS = {
-    jay: createModel('art/ch3/jay.glb?v=5', { follow: 0, breath: 0.01, reflect: true, branch: BRANCH, rig: RIG }),
+    jay: createModel('art/ch3/jay.glb?v=6', { follow: 0, breath: 0.01, reflect: true, branch: BRANCH, rig: RIG }),
 };
 
 const FIMG = FEATHERS.map((f) => { const i = new Image(); i.src = `art/ch3/feathers/${f.file}.webp?v=3`; return i; });
@@ -634,7 +661,28 @@ const sound = (() => {
             d.buffer = dbuf; d.connect(twin(at, fadeIn)).connect(dark);
             d.start(at); d.stop(at + buf.duration);
         }
+        live = live.filter((p) => p.at + buf.duration > ac.currentTime);
+        live.push({ at, fadeIn });
         next = at + buf.duration - FADE;
+    }
+    // The dark bed loads after the light one is playing, so it never holds up the music (or
+    // Begin). When it lands it joins the passes already running, in step, part-way through.
+    let live = [];
+    function join() {
+        const now = ac.currentTime + 0.05;
+        for (const p of live) {
+            const end = p.at + buf.duration, from = Math.max(now, p.at);
+            if (from >= end - FADE) continue;          // nearly over: the next pass carries it
+            const t = ac.createGain();
+            if (p.fadeIn && from < p.at + FADE) {
+                t.gain.setValueAtTime(Math.sin((from - p.at) / FADE * Math.PI / 2), from);
+                t.gain.linearRampToValueAtTime(1, p.at + FADE);
+            } else t.gain.value = 1;
+            t.gain.setValueCurveAtTime(curve(false), end - FADE, FADE);
+            const d = ac.createBufferSource();
+            d.buffer = dbuf; d.connect(t).connect(dark);
+            d.start(from, from - p.at); d.stop(end);
+        }
     }
     function start() {
         ac = new AudioContext();
@@ -643,9 +691,10 @@ const sound = (() => {
         light = ac.createGain(); light.gain.value = gloom ? 0 : 1; light.connect(bed);
         dark = ac.createGain(); dark.gain.value = gloom ? 1 : 0; dark.connect(bed);
         const load = (url) => fetch(url).then(r => r.arrayBuffer()).then(a => ac.decodeAudioData(a));
-        Promise.all([load('audio/fables-bed.mp3?v=1'), load('audio/fables-bed-dark.mp3?v=1').catch(() => null)])
-            .then(([b, d]) => { dbuf = d; return b; })
+        load('audio/fables-bed.mp3?v=1')
             .then(b => { buf = b; pass(ac.currentTime + 0.05, false); setInterval(() => { if (next - ac.currentTime < AHEAD) pass(next, true); }, 500); })
+            .then(() => load('audio/fables-bed-dark.mp3?v=1'))
+            .then(d => { dbuf = d; join(); })
             .catch(() => {});
     }
     function tone(freq, dur, vol, type = 'sine', at = 0) {
@@ -924,7 +973,7 @@ function show(i, startPhase = 'read') {
         scene = b.scene;
         fade = was < 0 ? 1 : 0;
         sceneT = 0;
-        keepLayers(scene, prevScene);
+        keepLayers(scene, prevScene); warm();
     }
     document.body.classList.toggle('on-card', !!b.card);
     // (leaving a card, its contents stay as they are while it fades: hiding them at once shrank the card to a small empty box)
@@ -1240,7 +1289,9 @@ function frame(now) {
     frameDt = dt;
     last = now;
     const t = now / 1000;
-    sceneT += dt;
+    // the scene's clock holds while the line is being read, so what plays in it (a walk-in, the
+    // push-in) starts when the text lifts and is never seen part-done behind the text, then restarted
+    if (phase !== 'read' || BEATS[beat]?.card) sceneT += dt;
     const k = reduceMotion ? 0.2 : 0.045;
     px += (mx - px) * k;
     py += (my - py) * k;
@@ -1265,7 +1316,7 @@ function frame(now) {
         if (prevScene && fade < 1) drawScene(prevScene, 1, t, sceneT + 14);
         drawScene(scene, prevScene ? ease(fade) : 1, t, sceneT);
     }
-    if (fade >= 1 && prevScene) { prevScene = null; keepLayers(scene); }
+    if (fade >= 1 && prevScene) { prevScene = null; keepLayers(scene); warming = null; warm(); }
 
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     drawGlints(dt);

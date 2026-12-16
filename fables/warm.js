@@ -28,7 +28,7 @@
 })();
 
 (() => {
-    const CHAPTERS = ['fox', 'wolf', 'jay'];   // the chapters that are out; add each as it launches
+    const CHAPTERS = ['fox', 'wolf', 'jay', 'ant', 'goose', 'hare'];   // VII (wind) and VIII (fleece) are not out yet
     const conn = navigator.connection || {};
     // ?warm forces it (for testing where the connection reports itself slow)
     const force = new URLSearchParams(location.search).has('warm');

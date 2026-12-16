@@ -11,7 +11,7 @@
    watched. The boy and the wolf are 3D models (model3d.js). Art is listed in
    art/ch2/manifest.json; prompts and picks are in art/ch2/prompts.md. */
 
-import { createModel } from './model3d.js?v=60';
+import { createModel } from './model3d.js?v=61';
 
 // ── Story ───────────────────────────────────────────────────────────────────
 
@@ -221,9 +221,8 @@ function light(c, x, y, r, color, a = 1, op = 'screen') {
 
 // Placeholder for a layer whose art hasn't loaded: dusk sky over a dark hill
 function paintPlaceholder(c, w, h) {
-    const g = c.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#0e2a31'); g.addColorStop(0.55, '#2c5b5e'); g.addColorStop(0.62, '#c99a5a'); g.addColorStop(0.64, '#1d3a37'); g.addColorStop(1, '#0c1a1a');
-    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    // one flat colour, the palette's darker brown (--umber-deep), until the painting arrives
+    c.fillStyle = '#371700'; c.fillRect(0, 0, w, h);
 }
 
 // ── Art ─────────────────────────────────────────────────────────────────────
@@ -244,11 +243,12 @@ const artIn = (name) => {
     return p.k * p.k * (3 - 2 * p.k);
 };
 // a trimmed layer (manifest crop: [x, y, full width, full height]) keeps its place in the full frame
-const fullSize = (img) => img.crop ? [img.crop[2], img.crop[3]] : [img.width, img.height];
+// (img.sc: a phone's smaller copy is 1/sc the size of the painting the crop was measured on)
+const fullSize = (img) => img.crop ? [img.crop[2], img.crop[3]] : [img.width * img.sc, img.height * img.sc];
 function drawArt(c, img, f) {
     if (!img.crop) return c.drawImage(img, f.x, f.y, f.w, f.h);
     const k = f.w / img.crop[2];
-    c.drawImage(img, f.x + img.crop[0] * k, f.y + img.crop[1] * k, img.width * k, img.height * k);
+    c.drawImage(img, f.x + img.crop[0] * k, f.y + img.crop[1] * k, img.width * img.sc * k, img.height * img.sc * k);
 }
 // the placeholder under a painting still on its way, small and kept
 const ghosts = new Map();
@@ -287,12 +287,16 @@ async function loadArt() {
         if (!res.ok) return;
         const m = await res.json();
         artFocus = m.focus || {};
+        // (the light is sampled ahead of time and kept in the manifest, by file and version: sampling here
+        // meant decoding every painting on the main thread as it arrived; a file not listed is sampled as before)
+        const light = m.light || {};
         const crop = m.crop || {};
+        const small = window.__fablesSmall;   // set by preload.js on phones
         await Promise.all(Object.entries(m.layers || {}).map(([name, file]) => new Promise((done) => {
             const img = new Image();
-            img.onload = () => { img.crop = crop[name]; ART.set(name, img); ART_AT.set(name, performance.now()); layerCache.delete(name); SCENE_LIGHT[name] = sampleLight(img); done(); };
+            img.onload = () => { img.crop = crop[name]; img.sc = small ? small.scale : 1; ART.set(name, img); ART_AT.set(name, performance.now()); layerCache.delete(name); SCENE_LIGHT[name] = light[file] || sampleLight(img); done(); };
             img.onerror = done;
-            img.src = 'art/ch2/' + file;
+            img.src = 'art/ch2/' + (small ? small.dir : '') + file;
         })));
     } catch { /* no manifest: placeholders */ }
 }
@@ -301,8 +305,11 @@ async function loadArt() {
 
 const layerCache = new Map();
 
-// The far plates, softened as if the eye were on the near ground (blur as a fraction of
-// the screen's height). Soft, they keep at half resolution: half the pixels to hold and draw.
+// The far plates, softened as if the eye were on the near ground. The softening is in the
+// files themselves (each drawn once sharp, then again blurred by this fraction of its full
+// height, as this code used to do on every scene change: redo that if a plate is replaced;
+// the sharp ones are in art/ch2/src/replaced/sharp-backs). Soft, they keep at half
+// resolution: half the pixels to hold and draw.
 const BLUR = { hillBack: 0.003, stumpBack: 0.003, cryBack: 0.002, villageBack: 0.003, forestBack: 0.003, nightBack: 0.002, climbBack: 0.002, supperBack: 0.003, moundsBack: 0.002 };
 
 function layer(name) {
@@ -317,14 +324,12 @@ function layer(name) {
     if (ART.has(name)) {
         const f = artFit(name), img = ART.get(name), lift = (LIFT[name] || 0) * LH;
         // (a trimmed layer lifts only if it still reaches the bottom, full width)
-        if (lift && (!img.crop || (!img.crop[0] && img.width === img.crop[2] && img.crop[1] + img.height === img.crop[3]))) {
+        if (lift && (!img.crop || (!img.crop[0] && Math.abs(img.width * img.sc - img.crop[2]) <= (img.sc - 1) * 4 && Math.abs(img.crop[1] + img.height * img.sc - img.crop[3]) <= (img.sc - 1) * 4))) {
             // raised, with its bottom row drawn on down to the edge, so it still meets the ground
             f.y -= lift;
             c.drawImage(img, 0, img.height - 3, img.width, 3, f.x, f.y + f.h - 1, f.w, lift + 1);
         }
         drawArt(c, img, f);
-        // blurred over the sharp copy, so its edges don't fade to nothing
-        if (blur) { c.filter = `blur(${(blur * LH * res).toFixed(2)}px)`; drawArt(c, img, f); c.filter = 'none'; }
     }
     else paintPlaceholder(c, LW, LH);
     // only keep the painting once it has loaded
@@ -382,8 +387,30 @@ function lampFor(name, S, c, one) {
 }
 
 function keepLayers(...scenes) {
-    const keep = new Set(scenes.filter(Boolean).flatMap((s) => SCENES[s].layers));
+    const keep = new Set([...scenes, nextScene()].filter(Boolean).flatMap((s) => SCENES[s].layers));
     for (const k of layerCache.keys()) if (!keep.has(k)) layerCache.delete(k);
+}
+// The scene after this one has its layers built ahead of time, one in each idle moment, and
+// kept: built on the frame the scene changes, they held that frame up (50 to 190 ms).
+function nextScene() {
+    for (let i = beat + 1; i < BEATS.length; i++) if (BEATS[i].scene !== scene) return BEATS[i].scene;
+    return null;
+}
+const idle = window.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 1500 }) : (fn) => setTimeout(fn, 250);
+let warming = null;
+function warm() {
+    const s = nextScene();
+    if (!s || s === warming) return;
+    warming = s;
+    const todo = [s].flatMap((s) => SCENES[s].layers).filter((n) => !layerCache.has(n));
+    const step = () => {
+        if (warming !== s) return;
+        const n = todo.shift();
+        if (!n) return;
+        if (ART.has(n)) layer(n);
+        idle(step);
+    };
+    idle(step);
 }
 
 let grain = null;
@@ -427,7 +454,7 @@ const RAM_RIG = {
 const MODELS = {
     // the shepherd boy (Meshy "Ragged Wanderer", low-poly, rigged in Meshy, playing its Look Around clip, or Shouting Angrily where he cries wolf;
     // colour baked from the textured high-poly): seen from behind, so no eye rig
-    boy: createModel('art/ch2/boy.glb?v=8', { follow: 0.3, breath: 0, grade: [1.5, 0.9, 0.78], unlit: 0.55,
+    boy: createModel('art/ch2/boy.glb?v=9', { follow: 0.3, breath: 0, grade: [1.5, 0.9, 0.78], unlit: 0.55,
         // he stands at rest and, every few seconds, does one thing. On watch it is a clip made for
         // him with Meshy's text-to-motion ("Scan Horizon": a hand shading his eyes, peering into the
         // distance, turning along the horizon), cut in two, or the turn from the Look Around preset.
@@ -444,17 +471,17 @@ const MODELS = {
         skins: { red: 'art/ch2/boy-red.webp?v=2', fair: 'art/ch2/boy-fair.webp?v=2', dark: 'art/ch2/boy-dark.webp?v=2' } }),
     // the villagers (Midjourney T-pose sheets → Meshy, low-poly, rigged there; colour baked from the
     // textured high-poly): they run, then stand (drawScene turns one clip up and the other down)
-    farmer: createModel('art/ch2/farmer.glb?v=1', { follow: 0, breath: 0, anim: ['Running', 'Idle'], grade: [1.05, 0.8, 0.7], unlit: 0.3,
+    farmer: createModel('art/ch2/farmer.glb?v=2', { follow: 0, breath: 0, anim: ['Running', 'Idle'], grade: [1.05, 0.8, 0.7], unlit: 0.3,
         skins: { b: 'art/ch2/farmer-b.webp?v=2', c: 'art/ch2/farmer-c.webp?v=2' } }),
-    woman: createModel('art/ch2/woman.glb?v=1', { follow: 0, breath: 0, anim: ['Running', 'Idle'], grade: [1.05, 0.8, 0.7], unlit: 0.3,
+    woman: createModel('art/ch2/woman.glb?v=2', { follow: 0, breath: 0, anim: ['Running', 'Idle'], grade: [1.05, 0.8, 0.7], unlit: 0.3,
         skins: { b: 'art/ch2/woman-b.webp?v=2', c: 'art/ch2/woman-c.webp?v=2' } }),
-    miller: createModel('art/ch2/miller.glb?v=1', { follow: 0, breath: 0, anim: ['Running', 'Idle'], grade: [1.05, 0.8, 0.7], unlit: 0.3,
+    miller: createModel('art/ch2/miller.glb?v=2', { follow: 0, breath: 0, anim: ['Running', 'Idle'], grade: [1.05, 0.8, 0.7], unlit: 0.3,
         skins: { b: 'art/ch2/miller-b.webp?v=2', c: 'art/ch2/miller-c.webp?v=2' } }),
-    wolf: createModel('art/ch2/wolf.glb?v=1', { follow: 0.2, breath: 0.012, rig: WOLF_RIG }),
+    wolf: createModel('art/ch2/wolf.glb?v=2', { follow: 0.2, breath: 0.012, rig: WOLF_RIG }),
     // the rams: one model, drawn as a small flock (see drawScene)
     // the stump's lantern: its glass glows (the emission map) and blooms like the jay's blue
     lantern: createModel('art/ch2/lantern.glb?v=2', { follow: 0, breath: 0, envAmt: 0.08, sheenAmt: 0.35, grade: [1.25, 0.9, 0.62] }),
-    sheep: createModel('art/ch2/ram.glb?v=6', { follow: 0.1, breath: 0.006, rig: RAM_RIG, grade: [0.7, 0.71, 0.7], unlit: 0.12 }),
+    sheep: createModel('art/ch2/ram.glb?v=7', { follow: 0.1, breath: 0.006, rig: RAM_RIG, grade: [0.7, 0.71, 0.7], unlit: 0.12 }),
 };
 
 /** Draws a rendered model with its feet at the origin, height 1 (already scaled). */
@@ -544,7 +571,28 @@ const sound = (() => {
             d.buffer = dbuf; d.connect(twin(at, fadeIn)).connect(dark);
             d.start(at); d.stop(at + buf.duration);
         }
+        live = live.filter((p) => p.at + buf.duration > ac.currentTime);
+        live.push({ at, fadeIn });
         next = at + buf.duration - FADE;
+    }
+    // The dark bed loads after the light one is playing, so it never holds up the music (or
+    // Begin). When it lands it joins the passes already running, in step, part-way through.
+    let live = [];
+    function join() {
+        const now = ac.currentTime + 0.05;
+        for (const p of live) {
+            const end = p.at + buf.duration, from = Math.max(now, p.at);
+            if (from >= end - FADE) continue;          // nearly over: the next pass carries it
+            const t = ac.createGain();
+            if (p.fadeIn && from < p.at + FADE) {
+                t.gain.setValueAtTime(Math.sin((from - p.at) / FADE * Math.PI / 2), from);
+                t.gain.linearRampToValueAtTime(1, p.at + FADE);
+            } else t.gain.value = 1;
+            t.gain.setValueCurveAtTime(curve(false), end - FADE, FADE);
+            const d = ac.createBufferSource();
+            d.buffer = dbuf; d.connect(t).connect(dark);
+            d.start(from, from - p.at); d.stop(end);
+        }
     }
     function start() {
         ac = new AudioContext();
@@ -553,9 +601,10 @@ const sound = (() => {
         light = ac.createGain(); light.gain.value = gloom ? 0 : 1; light.connect(bed);
         dark = ac.createGain(); dark.gain.value = gloom ? 1 : 0; dark.connect(bed);
         const load = (url) => fetch(url).then(r => r.arrayBuffer()).then(a => ac.decodeAudioData(a));
-        Promise.all([load('audio/fables-bed.mp3?v=1'), load('audio/fables-bed-dark.mp3?v=1').catch(() => null)])
-            .then(([b, d]) => { dbuf = d; return b; })
+        load('audio/fables-bed.mp3?v=1')
             .then(b => { buf = b; pass(ac.currentTime + 0.05, false); setInterval(() => { if (next - ac.currentTime < AHEAD) pass(next, true); }, 500); })
+            .then(() => load('audio/fables-bed-dark.mp3?v=1'))
+            .then(d => { dbuf = d; join(); })
             .catch(() => {});
     }
     function tone(freq, dur, vol, type = 'sine', at = 0) {
@@ -718,7 +767,7 @@ function show(i, startPhase = 'read') {
         scene = b.scene;
         fade = was < 0 ? 1 : 0;
         sceneT = 0;
-        keepLayers(scene, prevScene);
+        keepLayers(scene, prevScene); warm();
     }
     document.body.classList.toggle('on-card', !!b.card);
     // (leaving a card, its contents stay as they are while it fades: hiding them at once shrank the card to a small empty box)
@@ -937,7 +986,9 @@ function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     const t = now / 1000;
-    sceneT += dt;
+    // the scene's clock holds while the line is being read, so what plays in it (a walk-in, the
+    // push-in) starts when the text lifts and is never seen part-done behind the text, then restarted
+    if (phase !== 'read' || BEATS[beat]?.card) sceneT += dt;
     const k = reduceMotion ? 0.2 : 0.045;
     px += (mx - px) * k;
     py += (my - py) * k;
@@ -957,7 +1008,7 @@ function frame(now) {
         if (prevScene && fade < 1) drawScene(prevScene, 1, t, sceneT + 14);
         drawScene(scene, prevScene ? ease(fade) : 1, t, sceneT);
     }
-    if (fade >= 1 && prevScene) { prevScene = null; keepLayers(scene); }
+    if (fade >= 1 && prevScene) { prevScene = null; keepLayers(scene); warming = null; warm(); }
 
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     drawParticles(reduceMotion ? dt * 0.3 : dt, t, SCENES[scene].dust * ease(fade), -px * PAD * W, -py * PAD * H);

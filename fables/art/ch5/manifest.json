@@ -1,0 +1,144 @@
+{
+    "layers": {
+        "nestOutside": "nest-outside.webp?v=4",
+        "nestBarn": "nest-barn.webp?v=1",
+        "nestLantern": "nest-lantern.webp?v=1",
+        "nestLadder": "nest-ladder.webp?v=1",
+        "nestFront": "nest-front.webp?v=6",
+        "clothCity": "cloth-city.webp?v=1",
+        "clothStreet": "cloth-street.webp?v=3",
+        "clothStall": "cloth-stall.webp?v=3",
+        "clothFront": "cloth-front.webp?v=5",
+        "fenceBack": "fence-back-l.webp?v=4",
+        "fenceFront": "fence-front.webp?v=5",
+        "marketBack": "market-back-l.webp?v=4",
+        "marketMid": "market-mid.webp?v=4",
+        "marketFront": "market-front.webp?v=5",
+        "blockBarn": "block-barn.webp?v=1",
+        "blockLantern": "block-lantern.webp?v=1",
+        "blockGround": "block-ground.webp?v=3",
+        "blockFront": "block-front.webp?v=8",
+        "henwifeBack": "henwife-back-l.webp?v=4",
+        "henwifeMid": "henwife-mid.webp?v=4",
+        "henwifeFront": "henwife-front.webp?v=5",
+        "blockKnife": "block-knife.webp?v=1",
+        "blockBlood": "block-blood.webp?v=1"
+    },
+    "focus": {
+        "nestFront": 0.5,
+        "clothFront": 0.5,
+        "fenceBack": 0.5,
+        "fenceFront": 0.5,
+        "marketBack": 0.5,
+        "marketMid": 0.5,
+        "marketFront": 0.5,
+        "blockFront": 0.5,
+        "henwifeBack": 0.3,
+        "henwifeMid": 0.3,
+        "henwifeFront": 0.3,
+        "nestOutside": 0.5,
+        "nestBarn": 0.5,
+        "nestLantern": 0.5,
+        "nestLadder": 0.5,
+        "clothCity": 0.5,
+        "clothStreet": 0.5,
+        "clothStall": 0.5,
+        "blockBarn": 0.5,
+        "blockLantern": 0.5,
+        "blockGround": 0.5,
+        "blockKnife": 0.5,
+        "blockBlood": 0.5
+    },
+    "crop": {
+        "nestFront": [
+            0,
+            1201,
+            2600,
+            1457
+        ],
+        "clothFront": [
+            0,
+            1112,
+            2600,
+            1457
+        ],
+        "fenceFront": [
+            0,
+            500,
+            1456,
+            816
+        ],
+        "marketFront": [
+            0,
+            1185,
+            2600,
+            1457
+        ],
+        "blockFront": [
+            0,
+            1309,
+            2600,
+            1457
+        ],
+        "henwifeFront": [
+            0,
+            586,
+            2600,
+            1457
+        ],
+        "nestOutside": [
+            0,
+            0,
+            2600,
+            1457
+        ],
+        "nestLantern": [
+            692,
+            331,
+            2600,
+            1457
+        ],
+        "nestLadder": [
+            1967,
+            0,
+            2600,
+            1457
+        ],
+        "clothCity": [
+            530,
+            0,
+            2600,
+            1457
+        ],
+        "clothStall": [
+            431,
+            40,
+            2600,
+            1457
+        ],
+        "blockLantern": [
+            1003,
+            0,
+            2600,
+            1457
+        ],
+        "blockGround": [
+            0,
+            723,
+            2600,
+            1457
+        ],
+        "blockKnife": [
+            1529,
+            810,
+            2600,
+            1457
+        ],
+        "blockBlood": [
+            1419,
+            831,
+            2600,
+            1457
+        ]
+    }
+}

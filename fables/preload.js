@@ -3,8 +3,8 @@
    Each chapter page loads this (a plain script, before its module) with the
    chapter's manifest and its other assets on the script tag:
 
-     <script src="preload.js?v=1" data-manifest="art/ch4/manifest.json"
-             data-base="art/ch4/" data-assets="art/ch4/ant.glb?v=1 audio/…"></script>
+     <script src="preload.js?v=2" data-manifest="art/ch4/manifest.json"
+             data-base="art/ch4/" data-assets="art/ch4/ant.glb?v=2 audio/…"></script>
 
    As soon as the page loads it fetches all of them in the background: every
    layer in the manifest (data-base + file, as the chapters load them), every
@@ -117,8 +117,17 @@
     }, true);
 
     // ── What to load ────────────────────────────────────────────────────────
+    // Phones get smaller paintings where a chapter has them: data-small="s/ 1.5" names the
+    // folder under data-base holding the same files at 1/1.5 the size. A phone is a screen
+    // whose short side is 500px or less; ?small=1 or ?small=0 forces it either way. The
+    // chapter reads window.__fablesSmall ({ dir, scale }) so it asks for the same URLs.
+    const [smallDir, smallBy] = (me.dataset.small || '').split(/\s+/);
+    const forced = new URLSearchParams(location.search).get('small');
+    const phone = forced !== null ? forced !== '0' : Math.min(screen.width, screen.height) <= 500;
+    window.__fablesSmall = smallDir && phone ? { dir: smallDir, scale: +smallBy || 1 } : null;
+
     async function list() {
-        const base = me.dataset.base || 'art/';
+        const base = (me.dataset.base || 'art/') + (window.__fablesSmall ? window.__fablesSmall.dir : '');
         for (const url of (me.dataset.assets || '').split(/\s+/)) (/\.glb(\?|$)/i.test(url) ? later.push(url) : add(url));
         if (me.dataset.manifest) {
             try {

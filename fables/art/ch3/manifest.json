@@ -13,5 +13,12 @@
         "oakBack": "depth/oak-back-depth.webp",
         "duskBack": "depth/dusk-back-depth.webp"
     },
-    "focus": { "gladeBack": 0.6, "mossBack": 0.72, "hollowBack": 0.5, "oakBack": 0.5, "duskBack": 0.42 }
+    "focus": { "gladeBack": 0.6, "mossBack": 0.72, "hollowBack": 0.5, "oakBack": 0.5, "duskBack": 0.42 },
+    "light": {
+        "glade-back.webp?v=2": {"key": [0.6651, 1, 0.6901], "sky": [0.145, 0.85, 0.8142], "ground": [0.1588, 0.3, 0.2459], "rim": [0.0561, 0.8, 0.7968]},
+        "moss-back.webp?v=2": {"key": [0.9097, 1, 0.6024], "sky": [0.3594, 0.85, 0.7659], "ground": [0.1832, 0.3, 0.2234], "rim": [0.1925, 0.8, 0.7774]},
+        "hollow-back.webp?v=2": {"key": [0.6418, 1, 0.7488], "sky": [0.3129, 0.85, 0.8374], "ground": [0.198, 0.3, 0.2708], "rim": [0.1505, 0.8, 0.7943]},
+        "oak-back.webp": {"key": [0.8536, 1, 0.6719], "sky": [0.5536, 0.85, 0.6914], "ground": [0.1953, 0.3, 0.2391], "rim": [0.3132, 0.8, 0.7471]},
+        "dusk-back.webp": {"key": [0.03, 0.9212, 1], "sky": [0.1204, 0.8251, 0.85], "ground": [0.0284, 0.2819, 0.3], "rim": [0.0214, 0.7412, 0.8]}
+    }
 }

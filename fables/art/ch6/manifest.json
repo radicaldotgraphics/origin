@@ -1,0 +1,94 @@
+{
+    "layers": {
+        "dewBack": "dew-back-l.webp?v=3",
+        "dewMid": "dew-mid.webp?v=3",
+        "dewFront": "dew-front.webp?v=4",
+        "roadBack": "road-back-l.webp?v=4",
+        "roadMid": "road-mid.webp?v=5",
+        "roadFront": "road-front.webp?v=6",
+        "shadeField": "shade-field.webp?v=1",
+        "shadeOak": "shade-oak.webp?v=1",
+        "shadeHare": "shade-hare.webp?v=1",
+        "shadeFront": "shade-front.webp?v=4",
+        "ribbonBack": "ribbon-back-l.webp?v=3",
+        "ribbonMid": "ribbon-mid.webp?v=4",
+        "ribbonFront": "ribbon-front.webp?v=4",
+        "startBack": "start-back.webp?v=2",
+        "startMid": "start-mid.webp?v=2",
+        "startFront": "start-front.webp?v=4",
+        "openBack": "open-back.webp?v=1",
+        "openMid": "open-mid.webp?v=1",
+        "openFront": "open-front.webp?v=1"
+    },
+    "focus": {
+        "dewBack": 0.5,
+        "dewMid": 0.5,
+        "dewFront": 0.5,
+        "roadBack": 0.5,
+        "roadMid": 0.5,
+        "roadFront": 0.5,
+        "shadeFront": 0.68,
+        "ribbonBack": 0.5,
+        "ribbonMid": 0.5,
+        "ribbonFront": 0.5,
+        "shadeField": 0.68,
+        "shadeOak": 0.68,
+        "shadeHare": 0.68,
+        "startBack": 0.5,
+        "startMid": 0.5,
+        "startFront": 0.5,
+        "openBack": 0.5,
+        "openMid": 0.5,
+        "openFront": 0.5
+    },
+    "crop": {
+        "dewFront": [
+            0,
+            1055,
+            2600,
+            1457
+        ],
+        "roadMid": [
+            0,
+            546,
+            2600,
+            1457
+        ],
+        "roadFront": [
+            0,
+            288,
+            2600,
+            1457
+        ],
+        "shadeFront": [
+            744,
+            1154,
+            2600,
+            1457
+        ],
+        "ribbonMid": [
+            0,
+            366,
+            2600,
+            1457
+        ],
+        "ribbonFront": [
+            0,
+            1098,
+            2600,
+            1457
+        ],
+        "shadeHare": [
+            1729,
+            884,
+            2600,
+            1457
+        ],
+        "openBack": [
+            0,
+            0,
+            2600,
+            1457
+        ]
+    }
+}

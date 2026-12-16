@@ -52,7 +52,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* ── Header ─────────────────────────────────────────────────────────────── */
 
 #aiHead {
-    position: fixed; top: 0; left: 0; right: 0; z-index: 5;
+    /* as wide as the window, scrollbar included (100vw, not right: 0): on a page that scrolls (the
+       contents) the pill would otherwise centre in what the scrollbar leaves, a few px left of the others */
+    position: fixed; top: 0; left: 0; width: 100vw; box-sizing: border-box; z-index: 5;
     display: flex; align-items: center; justify-content: center;
     padding: max(18px, env(safe-area-inset-top)) 22px 0;
     pointer-events: none;
@@ -72,14 +74,17 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 #aiMark a { display: inline-flex; color: inherit; transition: color 0.3s var(--ease); }
 #aiMark svg { height: 12px; width: auto; fill: currentColor; }
-/* "Fables": back to the landing page */
-#aiMark button {
-    padding: 0; border: 0; background: none;
-    font: inherit; letter-spacing: inherit; color: inherit;
+/* "Fables": back to the landing page. A button in the stories, a link on the landing page and
+   the contents: styled by its id, so the colon and the spacing are the same on all of them. */
+#aiMark #aiHome {
+    display: inline-flex; align-items: baseline;
+    margin: 0; padding: 0; border: 0; background: none;
+    font: inherit; letter-spacing: inherit; color: inherit; text-decoration: none;
+    cursor: pointer;
     transition: color 0.3s var(--ease);
 }
-#aiMark button::before { content: ':'; margin-right: 9px; opacity: 0.6; color: var(--cream); }
-#aiMark a:hover, #aiMark button:hover { color: var(--gold); }
+#aiMark #aiHome::before { content: ':'; margin-right: 9px; opacity: 0.6; color: var(--cream); }
+#aiMark a:hover, #aiMark #aiHome:hover { color: var(--gold); }
 
 /* The round buttons turn gold by an inset shadow, not by their background: Chrome hands background
    colour transitions to the compositor, which now and then flashed a stale gold frame on a neighbour */
@@ -124,23 +129,8 @@ svg.ico, #aiCoda svg { overflow: visible; }
 .crest .band { fill: none; stroke: var(--umber); stroke-width: 2; }   /* the umber band just inside the gold hairline */   /* both icons sit in equal outlined discs */
 .crest .fox { fill: #F1E6CC; }   /* left icon cream, right icon gold */
 .crest .mask path { fill: #E0B15D; }
-/* on hover each glyph slips out of its disc (the left one down, the right one up), a touch of ease in
-   and a long ease out, then comes back round from the other side the same way; the disc clips it all the way */
 .crest .glyph { transform-box: view-box; }
-.toc a:hover .crest .glyph.l, .title .crest:hover .glyph.l { animation: glyphDown 0.56s both; }
-.toc a:hover .crest .glyph.r, .title .crest:hover .glyph.r { animation: glyphUp 0.56s both; }
-@keyframes glyphDown {
-    0%      { transform: translateY(0); animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1); }
-    45%     { transform: translateY(var(--d)); }
-    45.01%  { transform: translateY(calc(var(--d) * -1)); animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1); }
-    100%    { transform: translateY(0); }
-}
-@keyframes glyphUp {
-    0%      { transform: translateY(0); animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1); }
-    45%     { transform: translateY(calc(var(--d) * -1)); }
-    45.01%  { transform: translateY(var(--d)); animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1); }
-    100%    { transform: translateY(0); }
-}
+/* the hover animation itself is crest.js: it has to run back smoothly when the pointer leaves midway */
 @media (prefers-reduced-motion: reduce) { .crest .glyph { animation: none !important; } }
 
 .title h1 {
@@ -518,6 +508,29 @@ body.reading #aiAsk, body.reading #aiBubble, body.reading #aiOdds { opacity: 0; 
                 -webkit-backdrop-filter 0.9s var(--ease), transform 1.2s var(--ease);
 }
 #aiPanel > * { transition: opacity 0.9s var(--ease); }
+/* the moral card runs its text closer to the edges than the title card: half the side padding,
+   and its paragraphs take the whole width */
+#aiPanel:has(.moral:not([hidden])) { padding-left: clamp(14px, 2.5vw, 28px); padding-right: clamp(14px, 2.5vw, 28px); }
+/* plain wrapping, as anywhere else on the web: no balance and no pretty (Safari's pretty evens the
+   rag and breaks lines early), so the padding alone sets the line length */
+#aiPanel .moral .tag, #aiPanel .moral blockquote { max-width: none; text-wrap: wrap; }
+/* the moral card reads from the left: its label, the moral, the pills and the paragraphs share one
+   left edge (centred, short lines left uneven gaps down both sides on a phone) */
+#aiPanel .moral { text-align: left; }
+/* the moral card always fits the screen: it never grows past the space under the header, and when
+   its text is too long for that, the text scrolls inside it while the links around it stay put */
+#aiCard { height: 100dvh; bottom: auto; }
+#aiPanel { max-height: 100%; min-height: 0; }
+#aiPanel .moral {
+    flex: 0 1 auto; min-height: 0; align-self: stretch;
+    overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin; scrollbar-color: rgba(224, 177, 93, 0.5) transparent;
+}
+#aiPanel .cardNav { flex: none; }
+/* where the card can reach the header (a phone, a short window), it stops below it */
+@media (max-width: 600px), (max-height: 760px) { body.on-card #aiCard { padding-top: 64px; padding-bottom: 16px; } }
+#aiPanel .moral blockquote { margin-left: 0; margin-right: 0; }
+#aiPanel .moral .era, #aiPanel .moral .chapter { justify-content: flex-start; }
 body:not(.on-card) #aiPanel, body.leaving #aiPanel {
     background: rgba(18, 23, 27, 0);
     box-shadow: 0 0 0 6px rgba(90, 64, 36, 0), 0 0 0 6.5px rgba(217, 179, 106, 0), 0 30px 80px rgba(0, 0, 0, 0);

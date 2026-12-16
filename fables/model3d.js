@@ -345,6 +345,9 @@ function modelBranch(spec, src) {
     return group;
 }
 
+/** The bone of that name under a model (glTF names may come through sanitised). */
+function model3dBone(root, name) { let b = null; root.traverse((n) => { if (!b && n.isBone && n.name === name) b = n; }); return b; }
+
 // ── The rig: a blink and a turn of the head ────────────────
 // The model has no skeleton, so its vertices are moved in the shader, in the
 // model's own units (height 1, feet at 0, facing +z). rig: eyes [[x,y,z]×2]
@@ -516,14 +519,14 @@ export function createModel(url, opt = {}) {
     // reflect: keep the model's own metalness map and give it something to
     // reflect (a soft studio room, tinted by the backdrop's light). The jay's
     // blue wing patch is the only metal, so only it really shines.
-    const { follow = 0.25, breath = 0.008, bob = 0, hover = 0, sheenAmt = 1, reflect = false, envAmt = 0.18, branch = null, rig = null, grade = null, unlit = 0, anim = null, room = 1, moves = null, reach = null, skins = null } = opt;
+    const { follow = 0.25, breath = 0.008, bob = 0, hover = 0, sheenAmt = 1, reflect = false, envAmt = 0.18, branch = null, rig = null, grade = null, unlit = 0, anim = null, room = 1, moves = null, reach = null, skins = null, env: envSrc = null, span = false } = opt;
     // skins: { name: url } other colour textures for the same mesh, picked per draw (o.skin), so one
     // model can stand in for several people: one mesh, one rig, one set of clips
     // grade: [r, g, b] multiplied into the model's colour (warms a model the night lights turn blue)
     // unlit: 0..1, how far the colour shows as painted rather than as the scene's lights make it
     let readyAt = 0, ready = false, renderer, scene, camera, pivot, hemi, key, rim, lamp, U, w = 0, h = 0;
     let yaw = null, lean = 0, lit = false, litKey;
-    let mixer = null, clip = null, lookBones = null;
+    let mixer = null, clip = null, lookBones = null, headBones = null;
     // moves: the model stands in a rest pose and now and then plays one part of a clip, picked at
     // random from the current set, after a random wait (see the moves option where it's read)
     const mv = moves && { set: moves.set || Object.keys(moves.sets)[0], acts: new Map(), rest: null, each: new Map(), hop: 0 };
@@ -553,6 +556,11 @@ export function createModel(url, opt = {}) {
             await (window.__fablesModels || Promise.resolve());
             await three();
             const gltf = await Loader.loadAsync(url), model = gltf.scene;
+            // a skinned mesh's vertices are in its skin's own (quantized) space: how that space sits in
+            // the model as it is bound, read before any clip moves a bone (for the shader rig, below)
+            let skinM = null;
+            model.updateMatrixWorld(true);
+            model.traverse((m) => { if (m.isSkinnedMesh && !skinM) skinM = new THREE.Matrix4().multiplyMatrices(m.skeleton.bones[0].matrixWorld, m.skeleton.boneInverses[0]); });
             // anim: play the model's own clips, looping: a name, true for the first, or a list of
             // names played together (the harvester's walk and arm, each on its own length)
             if (anim && gltf.animations.length) {
@@ -600,6 +608,27 @@ export function createModel(url, opt = {}) {
             if (mixer) { model.updateMatrixWorld(true); model.traverse((m) => m.isSkinnedMesh && m.skeleton.update()); }
             const bb = new THREE.Box3().setFromObject(model, !!mixer);
             const s = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3());
+            // span: measure every clip right through, one at a time, so the render box holds the figure
+            // wherever its clips take it (arms thrown up, a step to the side), not just as it stands
+            let spanOf = null;
+            if (span && mixer && actions.size) {
+                let rx = 0, top = 0;
+                const b2 = new THREE.Box3();
+                for (const [, act] of actions) {
+                    for (const [, o] of actions) o.setEffectiveWeight(o === act ? 1 : 0);
+                    const dur = act.getClip().duration;
+                    for (let k = 0; k <= 30; k++) {
+                        mixer.setTime(dur * k / 30);
+                        model.updateMatrixWorld(true); model.traverse((m) => m.isSkinnedMesh && m.skeleton.update());
+                        b2.setFromObject(model, true);
+                        rx = Math.max(rx, Math.hypot(Math.max(c.x - b2.min.x, b2.max.x - c.x), Math.max(c.z - b2.min.z, b2.max.z - c.z)));
+                        top = Math.max(top, b2.max.y - bb.min.y);
+                    }
+                }
+                for (const [, o] of actions) o.setEffectiveWeight(1);
+                mixer.setTime(0);
+                spanOf = { x: rx / s.y * 1.04, top: top / s.y + 0.06 };
+            }
             // a modelled limb if there is one, otherwise the drawn one
             const limb = branch?.model ? (await Loader.loadAsync(branch.model)).scene : null;
             const branchMesh = branch && (limb ? modelBranch(branch, limb) : makeBranch(branch));
@@ -636,7 +665,7 @@ export function createModel(url, opt = {}) {
                 model.updateMatrixWorld(true);
                 let mesh = null;
                 model.traverse((o) => { if (o.isMesh && !mesh) mesh = o; });
-                const toN = new THREE.Matrix4().makeScale(1 / s.y, 1 / s.y, 1 / s.y).multiply(mesh.matrixWorld);
+                const toN = new THREE.Matrix4().makeScale(1 / s.y, 1 / s.y, 1 / s.y).multiply(mesh.isSkinnedMesh && skinM ? model.matrixWorld.clone().multiply(skinM) : mesh.matrixWorld);
                 const R = {
                     uToN: { value: toN }, uFromN: { value: toN.clone().invert() },
                     uHeadRot: { value: new THREE.Vector3() }, uHeadPivot: { value: new THREE.Vector3(...rig.pivot) },
@@ -687,6 +716,7 @@ export function createModel(url, opt = {}) {
             if (room !== 1) box.y0 = -1.06 - (room - 1) * 0.6;
             // reach: how far its clips throw its arms, in heights: { x: to either side, top: above its feet }
             box.body = r;     // its width at rest, for keeping it in frame
+            if (spanOf) { const rx = Math.max(r, spanOf.x); box.x0 = -rx; box.x1 = rx; half = rx; box.y0 = Math.min(box.y0, -spanOf.top); }
             if (reach) { const rx = Math.max(r, reach.x || 0); box.x0 = -rx; box.x1 = rx; half = rx; if (reach.top) box.y0 = -reach.top; }
 
             scene = new THREE.Scene();
@@ -707,11 +737,22 @@ export function createModel(url, opt = {}) {
             renderer.toneMapping = THREE.ACESFilmicToneMapping;
             renderer.setClearColor(0x000000, 0);
             if (reflect) {
-                const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
                 const pm = new THREE.PMREMGenerator(renderer);
                 // per material, not scene.environment: only a material's own
                 // envMap honours envMapIntensity, so the body stays as lit
-                const env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+                // env: a 2:1 picture to reflect in place of the studio room (the story's own painting, wrapped right round)
+                let env = null;
+                if (envSrc) {
+                    try {
+                        const tx = await new THREE.TextureLoader().loadAsync(envSrc);
+                        tx.mapping = THREE.EquirectangularReflectionMapping; tx.colorSpace = THREE.SRGBColorSpace;
+                        env = pm.fromEquirectangular(tx).texture; tx.dispose();
+                    } catch { /* falls back to the room */ }
+                }
+                if (!env) {
+                    const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
+                    env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+                }
                 pm.dispose();
                 for (const mat of mats) { mat.envMap = env; mat.envMapIntensity = envAmt; mat.needsUpdate = true; }
             }
@@ -723,6 +764,18 @@ export function createModel(url, opt = {}) {
                 skinTex[name] = tx;
             }));
             ready = true; readyAt = performance.now();
+            // Its textures go to the graphics card, and its shaders are built, now, one in each idle
+            // moment, not on the first frame it is drawn: there they held a scene change up.
+            const early = new Set(Object.values(skinTex));
+            scene.traverse((m) => { for (const mat of [].concat(m.material || [])) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'matcap']) if (mat[k]?.isTexture && mat[k].image) early.add(mat[k]); });
+            const todo = [...early];
+            const idle = window.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 2000 }) : (fn) => setTimeout(fn, 250);
+            const step = () => {
+                const t = todo.shift();
+                try { if (t) renderer.initTexture(t); else renderer.compile(scene, camera); } catch { /* drawn the usual way instead */ }
+                if (t) idle(step);
+            };
+            idle(step);
         } catch (err) {
             console.warn('3D model unavailable:', url, err);
         }
@@ -751,14 +804,18 @@ export function createModel(url, opt = {}) {
         // it already facing its way there, not swinging round from where the last one left it
         const id = o.key == null ? inst : o.key + '|' + inst;
         yaw = yaws.get(id) ?? (o.key == null ? face : face + (o.main !== false ? (o.px || 0) * follow : 0));
-        if (o.main !== false) {
+        if (o.snap) yaw = face;      // o.snap: no easing round, it faces that way now (something flying past)
+        else if (o.main !== false) {
             yaw += (face + o.px * follow - yaw) * 0.05;
             if (!inst) lean += (o.py * 0.04 - lean) * 0.05;
         }
         yaws.set(id, yaw);
         if (!inst) yaw0 = yaw;
+        // (the mixer rewrites a bone only when its clip's value changes, so last frame's head turn is taken off first)
+        if (headBones) for (const [bone] of headBones) if (bone.userData.clipQ) bone.quaternion.copy(bone.userData.clipQ);
         if (mv && mixer) stepMoves(t, inst, o);
-        else if (mixer) mixer.setTime(clip ? (t + (o.phase || 0)) % clip.duration : t + (o.phase || 0));
+        // o.clipTime: this frame's place in the clip, given by the scene (played once, or held), not the running clock
+        else if (mixer) mixer.setTime(o.clipTime != null ? o.clipTime : clip ? (t + (o.phase || 0)) % clip.duration : t + (o.phase || 0));
         if (baseMap) { const tex = skinTex[o.skin] || baseMap; for (const mat of skinMats) if (mat.map !== tex) mat.map = tex; }
         // o.look (0..1): a standing figure looks about, slowly and each in its own time: the head
         // turns and tips, the neck and chest following a little (laid over the clip's own pose)
@@ -770,7 +827,8 @@ export function createModel(url, opt = {}) {
             const tip = Math.sin(ph * 0.83 + 0.6) * 0.09 * o.look;
             for (const [bone, k] of lookBones) { bone.rotateY(turn * k); bone.rotateX(tip * k); }
         }
-        pivot.rotation.set(branch ? 0 : lean, yaw, branch ? 0 : Math.sin(t * 0.47) * 0.01);
+        // o.bank: rolled about its own length (a flying thing dropping one wing, then the other)
+        pivot.rotation.set(branch ? 0 : lean, yaw, branch ? 0 : Math.sin(t * 0.47) * 0.01 + (o.bank || 0));
         pivot.position.y = bob ? Math.abs(Math.sin(t * 1.7)) * bob : 0;
         if (hover) {
             const ph = t + (o.phase || 0);
@@ -799,6 +857,13 @@ export function createModel(url, opt = {}) {
             lamp.intensity = o.lamp.power;
         } else lamp.intensity = 0;
         if (rig && U.uBlink && o.main !== false) animate(t, o);
+        // rig.headBones: [[bone name, share]]: the head's turn is given to bones (each its share of it,
+        // laid over the clip's pose) instead of bending the mesh, for a model with a skeleton
+        if (rig?.headBones && mixer) {
+            if (!headBones) headBones = rig.headBones.map(([n, k]) => [model3dBone(pivot, n), k]).filter((e) => e[0]);
+            const [hy, hr, hp] = poseOf(o.inst ?? 0).head;
+            for (const [bone, k] of headBones) { (bone.userData.clipQ ??= new THREE.Quaternion()).copy(bone.quaternion); bone.rotateY(hy * k); bone.rotateZ(hr * k); bone.rotateX(hp * k); }
+        }
         if (barkOf) barkOf(o.bark);
         // glow: the emission's strength, gently breathing; o.glow overrides (0 = off)
         const glow = o.glow ?? 1;
@@ -871,6 +936,16 @@ export function createModel(url, opt = {}) {
             },
         },
     };
+    // (tortoise: everything slowly. The head swings toward the pointer and wanders, in no hurry;
+    // the eyes close and open over most of a second)
+    HABITS.tortoise = {
+        nextBlink: () => 3.5 + Math.random() * 4.5, twice: () => false, blinkLen: 0.9,
+        head(t, dt, o) {
+            const k = o.headTurn ?? 1;
+            const goal = [((o.px || 0) * 0.45 + Math.sin(t * 0.23) * 0.3 + Math.sin(t * 0.097 + 1) * 0.15) * k, Math.sin(t * 0.17) * 0.06 * k, Math.sin(t * 0.31) * 0.06 + (o.py || 0) * 0.1];
+            return A.head.map((v, i) => v + (goal[i] - v) * Math.min(1, dt * 1.1));
+        },
+    };
     const habit = HABITS[rig?.habit ?? 'bird'];
     // feelers: each idles on its own beat (two sines), leans toward the pointer and now and
     // then flicks (a quick out-and-back), at its own random times
@@ -933,7 +1008,7 @@ export function createModel(url, opt = {}) {
         let bl = 0;
         if (A.blinkT >= 0) {
             A.blinkT += dt;
-            const len = 0.16, u = A.blinkT / len;
+            const len = habit.blinkLen ?? 0.16, u = A.blinkT / len;
             if (u < 1) bl = Math.sin(u * Math.PI);
             else if (A.twice && u < 2.4) bl = u > 1.4 ? Math.sin((u - 1.4) * Math.PI) : 0;
             else A.blinkT = -1;
@@ -941,7 +1016,7 @@ export function createModel(url, opt = {}) {
         U.uBlink.value = bl;
         if (rig.feelers) feel(t, dt, o);
         A.head = habit.head(t, dt, o);
-        U.uHeadRot.value.set(...A.head);
+        if (rig.headBones) U.uHeadRot.value.set(0, 0, 0); else U.uHeadRot.value.set(...A.head);
     }
 
     /** Debug: the model point (its own normalised units) under u, v (0..1 across the last render). */
@@ -1001,7 +1076,7 @@ export function createModel(url, opt = {}) {
     // shown: 0 → 1 over its first 0.7 s, so a chapter can fade it in as it arrives
     return { ready: () => ready, get shown() { const k = Math.min(1, (performance.now() - readyAt) / 700); return k * k * (3 - 2 * k); }, box, render, pick, get yaw() { return yaw0; }, get pose() { return poseOf(0); },
         /** Turn one of the playing clips on or off (weight), e.g. stop the walk while it works the arm. */
-        setClip(name, on) { const a = actions.get(name); if (a) a.setEffectiveWeight(on ? 1 : 0); },
+        setClip(name, on) { const a = actions.get(name); if (a) a.setEffectiveWeight(typeof on === 'number' ? on : on ? 1 : 0); },   // (or a weight, 0..1, to ease it in and out)
         /** Which set of moves it picks from; a new set plays its first move soon after. */
         setMoves(name) { if (mv && mv.set !== name) { mv.set = name; for (const [i, e] of mv.each) e.nextAt = (e.t ?? 0) + (e.delay ?? 0.5 + (i ? Math.random() * 1.5 : 0)); } },
         /** Play a move now (one of the current set, unless named), cutting short whatever it was doing. */
