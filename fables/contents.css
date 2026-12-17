@@ -3,13 +3,34 @@ body.contents {
     min-height: 100vh;
     background: transparent;      /* the page's own night shows; the sky sits over it */
 }
-/* the sky: its own layer, faded in by warm.js once the image has loaded */
-body.contents::after {
-    content: ''; position: fixed; inset: 0; z-index: -1;
-    background: url('art/title-stripes.webp?v=8') center / cover no-repeat;
+/* the sky: its own layer, faded in by warm.js once its images have loaded. Four panels side by side,
+   each a quarter of the screen; the picture inside each is 120% of its panel's width and drifts
+   from one edge to the other and back, each panel on its own clock */
+#sky {
+    position: fixed; inset: 0; z-index: -1; display: flex; overflow: hidden;
     opacity: 0; transition: opacity 1.1s cubic-bezier(0.3, 0, 0.2, 1);
 }
-body.contents.sky-in::after { opacity: 1; }
+body.sky-in #sky { opacity: 1; }
+#sky i { position: relative; flex: 1 1 0; overflow: hidden; }
+#sky i::before {
+    content: ''; position: absolute; top: 0; bottom: 0; left: -10%; right: -10%;
+    background: var(--img) center / cover no-repeat;
+    animation: skyDrift var(--dur) ease-in-out var(--at) infinite alternate;
+    will-change: transform;
+}
+/* (120% wide, so it can travel 10% of the panel each way: 10/120 of its own width) */
+@keyframes skyDrift { from { transform: translateX(-8.333%); } to { transform: translateX(8.333%); } }
+#sky .p-wolf  { --img: url('art/landing/wolf.webp?v=1');  --dur: 17s; --at: -3s; }
+#sky .p-fox   { --img: url('art/landing/fox.webp?v=1');   --dur: 21s; --at: -14s; }
+#sky .p-goose { --img: url('art/landing/goose.webp?v=1'); --dur: 19s; --at: -8s; }
+#sky .p-hare  { --img: url('art/landing/hare.webp?v=1');  --dur: 23s; --at: -19s; }
+/* with a mouse, the pictures follow it instead: warm.js sets each panel's --mx (-1 to 1, eased),
+   the cursor's place across the screen scaled by how near it is to that panel, so the panel it's over
+   moves most. On a touch screen they keep drifting on their own */
+@media (hover: hover) and (pointer: fine) {
+    #sky i::before { animation: none; transform: translateX(calc(var(--mx, 0) * -8.333%)); }
+}
+@media (prefers-reduced-motion: reduce) { #sky i::before { animation: none; transform: none; } }
 body.contents::before {
     content: ''; position: fixed; inset: 0;
     background: radial-gradient(ellipse at 50% 50%, rgba(10, 13, 15, 0.35), rgba(10, 13, 15, 0.8));

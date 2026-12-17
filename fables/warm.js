@@ -19,12 +19,41 @@
    Everything goes through the browser's HTTP cache at the exact URLs the
    chapters ask for (versions and all); once a chapter is open, its own
    preload.js loads the rest of it in the background as before. */
-// the night sky behind the page fades in once it has loaded, rather than popping in
+// the night sky behind the page (its four panels) fades in once they have loaded, rather than popping in
 (() => {
-    const sky = new Image(), show = () => document.body.classList.add('sky-in');
-    sky.src = '/fables/art/title-stripes.webp?v=8';
-    (sky.decode ? sky.decode() : Promise.reject()).then(show, show);
+    const show = () => document.body.classList.add('sky-in');
+    const one = (n) => { const i = new Image(); i.src = `/fables/art/landing/${n}.webp?v=1`; return i.decode ? i.decode().catch(() => {}) : Promise.resolve(); };
+    Promise.all(['wolf', 'fox', 'goose', 'hare'].map(one)).then(show, show);
     setTimeout(show, 4000);       // never leave the page without it
+
+    // with a mouse, the panels follow it (contents.css turns their drift off and reads --mx)
+    const sky = document.getElementById('sky');
+    if (!sky || !matchMedia('(hover: hover) and (pointer: fine)').matches || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    // each panel answers by how near the cursor is: the one it's over moves furthest and fastest,
+    // the ones further off less and more slowly
+    const panels = [...sky.children].map((el) => ({ el, want: 0, now: 0 }));
+    let raf = 0;
+    const step = () => {
+        let busy = false;
+        for (const p of panels) {
+            p.now += (p.want - p.now) * p.rate;
+            p.el.style.setProperty('--mx', p.now.toFixed(4));
+            if (Math.abs(p.want - p.now) > 0.0005) busy = true;
+        }
+        raf = busy ? requestAnimationFrame(step) : 0;
+    };
+    const aim = (x) => {          // x: the cursor's position in px, or null when it has left the page
+        const W = innerWidth, mx = x == null ? 0 : (x / W) * 2 - 1;
+        panels.forEach((p, i) => {
+            const d = x == null ? W : Math.abs(x - (i + 0.5) * W / panels.length);
+            const near = 0.2 + 0.8 * Math.max(0, 1 - d / (W * 0.5));    // 1 over the panel's middle, down to 0.2 far off
+            p.want = mx * near;
+            p.rate = 0.02 + 0.08 * near;                                 // and it gets there sooner
+        });
+        if (!raf) raf = requestAnimationFrame(step);
+    };
+    addEventListener('pointermove', (e) => aim(e.clientX), { passive: true });
+    document.documentElement.addEventListener('pointerleave', () => aim(null));
 })();
 
 (() => {
