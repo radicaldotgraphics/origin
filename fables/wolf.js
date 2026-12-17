@@ -63,10 +63,11 @@ const BACK = 2.3;
 // sees only the right-hand mounds: one boy moves there and one is left out, tall), nearer ones
 // larger; `skin` picks the repainted colours, and the dark-haired one is a head taller. They are
 // one model, so each is given his own beat: when he first cries (delay), how fast (pace), how long
-// between cries (gap) and how he stands meanwhile (rest)
+// between cries (gap) and how he stands meanwhile (rest). (The boy, on the near plane, and the red one, the first on the
+// far plane, would both be instance 0 and so share one clock, crying in step: inst keeps them apart.)
 const BOYS = [
     { x: 0.858, y: 0.615, s: 0.23, face: -0.35, on: 2, shout: true, delay: 0.4, pace: 1, gap: 1.5 },
-    { x: 0.462, y: 0.36, s: 0.15, face: 0.2, on: 1, shout: true, skin: 'red', delay: 1.7, pace: 0.86, gap: 2.2, rest: 1.4, tall: { hide: true } },
+    { x: 0.462, y: 0.36, s: 0.15, face: 0.2, on: 1, shout: true, skin: 'red', inst: 4, delay: 1.7, pace: 0.86, gap: 2.2, rest: 1.4, tall: { hide: true } },
     { x: 0.279, y: 0.545, s: 0.115, face: 0.45, on: 1, shout: true, skin: 'fair', delay: 3.1, pace: 1.14, gap: 1.2, rest: 2.6, tall: { x: 0.705, y: 0.5, s: 0.12 } },
     { x: 0.82, y: 0.335, s: 0.168, face: -0.15, on: 1, shout: true, skin: 'dark', delay: 4.3, pace: 0.94, gap: 2.8, rest: 0.7 },
 ];
@@ -962,7 +963,7 @@ function drawScene(name, alpha, t, st, scale = 1) {
             rendered.set(who, n + 1);
             const big = Math.max(...[S[who]].flat().map((e) => Math.max(e.s, e.from?.s || 0)));
             const img = m.render(t, { face: c.face + (S.swing ? (sx - px) * 0.25 * (one.swing ?? 1) : 0), px, py, light: lightOf, dim: one.dim ?? (S.dim || 0), main,
-                inst: n, phase: one.phase || 0, skin: one.skin, look: RUNS.has(who) && !running ? 1 : 0, headTurn: one.headTurn, delay: one.delay, pace: one.pace, gap: one.gap, rest: one.rest, pixels: big * LH * tr.z * DPR * (b.y1 - b.y0), lamp: one.lit === false ? null : lampFor(name, S, c, one) });
+                inst: one.inst ?? n, phase: one.phase || 0, skin: one.skin, look: RUNS.has(who) && !running ? 1 : 0, headTurn: one.headTurn, delay: one.delay, pace: one.pace, gap: one.gap, rest: one.rest, pixels: big * LH * tr.z * DPR * (b.y1 - b.y0), lamp: one.lit === false ? null : lampFor(name, S, c, one) });
             ctx.save();
             ctx.translate(c.x * LW, c.y * LH);
             ctx.scale(c.s * LH, c.s * LH);    // a fixed size: nothing pulses him on a cry

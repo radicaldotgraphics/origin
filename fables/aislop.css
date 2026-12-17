@@ -48,6 +48,13 @@ html, body {
 #aiCanvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 
 button { font: inherit; color: inherit; cursor: pointer; }
+/* touch: no double-tap zoom (pinch-zoom stays, for anyone who needs it), and no tap flash */
+html { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+/* the interface isn't text to copy: a long press on a button, label, icon or link does nothing.
+   What's read (the story, the moral, the About panel) stays selectable. */
+button, a, .chapter, .navLink, .crest, svg, img, canvas, #aiHead, #aiNav, #aiBars, #aiRead .num, .moral .era {
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
 
 /* ── Header ─────────────────────────────────────────────────────────────── */
 
@@ -196,27 +203,23 @@ svg.ico, #aiCoda svg { overflow: visible; }
     color: #241a10; line-height: 1;
 }
 .moral .era + .tag { margin-top: 10px; }
-/* the coda: one gold pill holding the round crest and its label, Coda, in the middle of the
-   moral's bottom row; it fades in with the moral, with no delay */
+/* the coda: one gold bar across the moral panel, holding the round crest and its label, Coda,
+   on its own line above the two links; it fades in with the moral, with no delay */
 #aiCoda {
-    display: inline-flex; align-items: center; gap: 8px; cursor: pointer; align-self: center;
-    padding: 3px calc(14px + var(--track-label)) 3px 3px; border: 0; border-radius: 99px;
+    display: flex; align-items: center; justify-content: center; gap: 12px; cursor: pointer;
+    order: -1; flex: 0 0 100%; box-sizing: border-box;
+    padding: 10px 16px; border: 0; border-radius: 6px;
     background: var(--gold); color: #241a10; text-shadow: none;
-    font: var(--t-label); letter-spacing: var(--track-label); line-height: 1; white-space: nowrap;
+    font: var(--t-label); font-size: 15px; letter-spacing: var(--track-label); line-height: 1; white-space: nowrap;
     transition: background 0.3s var(--ease);
 }
 #aiCoda span { margin-right: calc(-1 * var(--track-label)); }
 #aiCoda:hover, #aiCoda:focus-visible { background: var(--cream); }
 #aiMoral[hidden] ~ .cardNav #aiCoda { display: none; }
+#aiMoral:not([hidden]) ~ .cardNav { flex-wrap: wrap; row-gap: 16px; }
 #aiMoral:not([hidden]) ~ .cardNav #aiCoda { animation: codaIn 1.4s var(--ease) both; }
-@keyframes codaIn { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: none; } }
-/* on phones the three don't fit in a row: the coda takes its own line above the two links */
-@media (max-width: 480px) {
-    #aiMoral:not([hidden]) ~ .cardNav { flex-wrap: wrap; row-gap: 18px; }
-    #aiMoral:not([hidden]) ~ .cardNav #aiCoda { order: -2; margin: 0 auto; font-size: 12px; letter-spacing: 0.1em; }
-    #aiMoral:not([hidden]) ~ .cardNav::before { content: ''; order: -1; flex: 0 0 100%; height: 0; }
-}
-#aiCoda svg { width: 26px; height: 26px; }
+@keyframes codaIn { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: none; } }
+#aiCoda svg { width: 36px; height: 36px; }
 /* the third part of the moral, once the coda has been read */
 .moral .caution { display: none; }
 body.coda-seen .moral .caution { display: block; animation: cautionIn 1.2s var(--ease) both; }
@@ -297,7 +300,6 @@ body.coda #aiCanvas { filter: saturate(0.18) brightness(0.82) contrast(1.08); }
 .navLink, .cardNav #aiStart { white-space: nowrap; }
 @media (max-width: 480px) {
     #aiMoral:not([hidden]) ~ .cardNav { gap: 10px; }
-    #aiMoral:not([hidden]) ~ .cardNav .navLink, #aiMoral:not([hidden]) ~ .cardNav #aiStart { font-size: 12px; letter-spacing: 0.1em; }
 }
 
 /* ── Read, then watch ───────────────────────────────────────────────────── */
@@ -676,3 +678,12 @@ body.about #aiNav, body.about #aiProgress { opacity: 0; pointer-events: none; }
 
 /* ?og: the title card alone, for the 1200x630 share image (fables/og.png) */
 .og #aiHead, .og #aiAboutOpen, .og #aiNav, .og #aiProgress, .og #aiStart { display: none !important; }
+
+/* phones: the buttons' labels (Begin, Continue, Back, Table of contents, Next chapter, Coda) are
+   small capitals over moving pictures, so on a small screen they're set larger and bold */
+@media (max-width: 600px) {
+    #aiNav button, #aiStart, .navLink, #aiCoda { font-weight: 700; font-size: 16px; letter-spacing: 0.14em; }
+    .cardNav .toc { font-size: 14px; }
+    #aiCoda { font-size: 17px; }
+    #aiNav button, #aiStart, .navLink { text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7); }
+}
