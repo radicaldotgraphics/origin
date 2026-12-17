@@ -22,7 +22,7 @@
 // the night sky behind the page (its four panels) fades in once they have loaded, rather than popping in
 (() => {
     const show = () => document.body.classList.add('sky-in');
-    const one = (n) => { const i = new Image(); i.src = `/fables/art/landing/${n}.webp?v=1`; return i.decode ? i.decode().catch(() => {}) : Promise.resolve(); };
+    const one = (n) => { const i = new Image(); i.src = `/fables/art/landing/${n}.webp?v=${n === 'fox' ? 2 : 1}`; return i.decode ? i.decode().catch(() => {}) : Promise.resolve(); };
     Promise.all(['wolf', 'fox', 'goose', 'hare'].map(one)).then(show, show);
     setTimeout(show, 4000);       // never leave the page without it
 
@@ -31,14 +31,19 @@
     if (!sky || !matchMedia('(hover: hover) and (pointer: fine)').matches || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     // each panel answers by how near the cursor is: the one it's over moves furthest and fastest,
     // the ones further off less and more slowly
-    const panels = [...sky.children].map((el) => ({ el, want: 0, now: 0 }));
+    // the panels rest a little enlarged; the one the cursor is over shrinks back to its true size
+    // (never below it, so the picture always covers its panel)
+    const REST = 1.08;
+    const panels = [...sky.children].map((el) => ({ el, want: 0, now: 0, rate: 0.05, zoom: REST, z: REST }));
     let raf = 0;
     const step = () => {
         let busy = false;
         for (const p of panels) {
             p.now += (p.want - p.now) * p.rate;
+            p.z += (p.zoom - p.z) * 0.07;
             p.el.style.setProperty('--mx', p.now.toFixed(4));
-            if (Math.abs(p.want - p.now) > 0.0005) busy = true;
+            p.el.style.setProperty('--sc', p.z.toFixed(4));
+            if (Math.abs(p.want - p.now) > 0.0005 || Math.abs(p.zoom - p.z) > 0.0005) busy = true;
         }
         raf = busy ? requestAnimationFrame(step) : 0;
     };
@@ -49,6 +54,7 @@
             const near = 0.2 + 0.8 * Math.max(0, 1 - d / (W * 0.5));    // 1 over the panel's middle, down to 0.2 far off
             p.want = mx * near;
             p.rate = 0.02 + 0.08 * near;                                 // and it gets there sooner
+            p.zoom = x != null && Math.floor(x / W * panels.length) === i ? 1 : REST;
         });
         if (!raf) raf = requestAnimationFrame(step);
     };

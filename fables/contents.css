@@ -21,14 +21,14 @@ body.sky-in #sky { opacity: 1; }
 /* (120% wide, so it can travel 10% of the panel each way: 10/120 of its own width) */
 @keyframes skyDrift { from { transform: translateX(-8.333%); } to { transform: translateX(8.333%); } }
 #sky .p-wolf  { --img: url('art/landing/wolf.webp?v=1');  --dur: 17s; --at: -3s; }
-#sky .p-fox   { --img: url('art/landing/fox.webp?v=1');   --dur: 21s; --at: -14s; }
+#sky .p-fox   { --img: url('art/landing/fox.webp?v=2');   --dur: 21s; --at: -14s; }
 #sky .p-goose { --img: url('art/landing/goose.webp?v=1'); --dur: 19s; --at: -8s; }
 #sky .p-hare  { --img: url('art/landing/hare.webp?v=1');  --dur: 23s; --at: -19s; }
 /* with a mouse, the pictures follow it instead: warm.js sets each panel's --mx (-1 to 1, eased),
    the cursor's place across the screen scaled by how near it is to that panel, so the panel it's over
-   moves most. On a touch screen they keep drifting on their own */
+   moves most, and the one it's over shrinks a little from the rest (--sc). On a touch screen they keep drifting on their own */
 @media (hover: hover) and (pointer: fine) {
-    #sky i::before { animation: none; transform: translateX(calc(var(--mx, 0) * -8.333%)); }
+    #sky i::before { animation: none; transform: translateX(calc(var(--mx, 0) * -8.333%)) scale(var(--sc, 1.08)); }
 }
 @media (prefers-reduced-motion: reduce) { #sky i::before { animation: none; transform: none; } }
 body.contents::before {
