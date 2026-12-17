@@ -290,6 +290,30 @@ body.coda #aiCanvas { filter: saturate(0.18) brightness(0.82) contrast(1.08); }
 }
 #aiRestart svg { width: 15px; height: 15px; fill: currentColor; }
 #aiRestart:hover, #aiRestart:focus-visible { opacity: 1; color: var(--cream); }
+/* Share (share.js): the same plain tan icon, top right of the title card, and beside Read it again on the moral */
+#aiShare {
+    position: absolute; top: 6px; right: 12px;
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 32px; height: 32px; padding: 0;
+    border: 0; background: none; color: var(--cream-dim); opacity: 0.7;
+    transition: opacity 0.3s var(--ease), color 0.3s var(--ease);
+}
+#aiMoral:not([hidden]) ~ .cardNav #aiShare { right: 46px; }
+#aiShare svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+#aiShare:hover, #aiShare:focus-visible { opacity: 1; color: var(--cream); }
+/* "Link copied", under the icon for a moment, where there's no share sheet */
+#aiShare .said {
+    position: absolute; top: 100%; right: 0; margin-top: 2px;
+    font: var(--t-label); font-size: 11px; letter-spacing: 0.12em; white-space: nowrap; color: var(--gold);
+    opacity: 0; transition: opacity 0.3s var(--ease); pointer-events: none;
+}
+#aiShare.saying .said { opacity: 1; }
+@media (max-width: 600px) {
+    #aiShare, #aiRestart { width: 40px; height: 40px; top: 4px; }
+    #aiShare svg { width: 20px; height: 20px; }
+    #aiRestart svg { width: 18px; height: 18px; }
+    #aiMoral:not([hidden]) ~ .cardNav #aiShare { right: 50px; }
+}
 #aiMoral:not([hidden]) ~ .cardNav { justify-content: space-between; margin-top: 36px; }
 .navLink {
     padding: 8px 2px;
