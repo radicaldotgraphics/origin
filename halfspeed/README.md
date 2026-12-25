@@ -19,11 +19,14 @@ The first run downloads JUCE 9.0.7. The script installs the plugin into `~/Libra
 
 The cycle follows the host's bar lines while it plays, and runs freely at the host's tempo while it's stopped. It counts bars from the start of the song, so in a song that changes time signature the longer cycles can drift off the bar line.
 
+In the window, both riders leave at the start of each cycle. Cyan is the input at normal speed; orange is what you hear.
+
 ## Code
 
 - `source/HalfspeedEngine.h`: the sound. Plain C++, no JUCE.
 - `source/PluginProcessor.*`: parameters, host tempo and position, saved state.
 - `source/PluginEditor.*`: the window.
+- `assets/`: the Orbitron typeface (SIL Open Font License), built into the plugin.
 - `tests/engine_tests.cpp`: runs with every `build-mac.sh`.
 
 JUCE is dual licensed (AGPLv3 or commercial). Check its terms before distributing the plugin.

@@ -40,13 +40,16 @@ target_sources(Halfspeed PRIVATE
     source/PluginProcessor.cpp
     source/PluginEditor.cpp)
 
+juce_add_binary_data(HalfspeedAssets SOURCES assets/Orbitron-Bold.ttf)
+
 target_compile_definitions(Halfspeed PUBLIC
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0)
 
 target_link_libraries(Halfspeed
-    PRIVATE juce::juce_audio_utils
+    PRIVATE HalfspeedAssets
+            juce::juce_audio_utils
     PUBLIC juce::juce_recommended_config_flags
            juce::juce_recommended_lto_flags
            juce::juce_recommended_warning_flags)
